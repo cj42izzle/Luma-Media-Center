@@ -293,3 +293,11 @@ test('playback failures have actionable reasons and only transient network failu
  assert.match(src,/retries>=2/);
  assert.match(src,/lumaPlayerRetry/);
 });
+
+test("both prolonged buffering paths share a bounded retry watchdog",()=>{
+ assert.match(src,/function watchBuffering\(\)/);
+ assert.match(src,/stallTimer!==null\|\|recoveryTimer!==null\|\|video\.paused/);
+ assert.match(src,/on\(video,"waiting",\(\)=>\{[^\n]+watchBuffering\(\)/);
+ assert.match(src,/on\(video,"stalled",\(\)=>\{[^\n]+watchBuffering\(\)/);
+ assert.match(src,/video===observedVideo&&video===playerVideo&&!video\.paused&&!video\.ended/);
+});

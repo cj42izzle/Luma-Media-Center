@@ -788,16 +788,18 @@ const LumaPlayer=(()=>{
     LumaIPTV.channelStarted(options.channelId);confirmedChannel=true;
    }
    clearRecovery();retryButton.hidden=true;status("Playing")});
-  on(video,"waiting",()=>status("Buffering stream…",false,true));
-  on(video,"stalled",()=>{
-   status("Stream stalled · waiting briefly for the source…");
-   if(stallTimer!==null)clearTimeout(stallTimer);
-   const position=Number(video.currentTime)||0;
+  function watchBuffering(){
+   // Repeated waiting events must not keep postponing the same recovery deadline.
+   if(stallTimer!==null||recoveryTimer!==null||video.paused||httpBlocked)return;
+   const observedVideo=video,position=Number(video.currentTime)||0;
    stallTimer=setTimeout(()=>{
     stallTimer=null;
-    if(video&&!video.paused&&Math.abs((Number(video.currentTime)||0)-position)<0.5)retryStream(true);
+    if(video===observedVideo&&video===playerVideo&&!video.paused&&!video.ended&&Math.abs((Number(video.currentTime)||0)-position)<0.5)retryStream(true);
    },12000);
-  });
+  }
+  on(video,"waiting",()=>{status("Buffering stream…",false,true);watchBuffering()});
+  on(video,"stalled",()=>{status("Stream stalled · waiting briefly for the source…");watchBuffering()});
+  on(video,"pause",()=>{if(stallTimer!==null){clearTimeout(stallTimer);stallTimer=null}});
   on(video,"ratechange",()=>{if(!video.paused)updateDiagnostics()});
   if(video.audioTracks?.addEventListener)on(video.audioTracks,"addtrack",tracks);
   if(video.textTracks?.addEventListener)on(video.textTracks,"addtrack",()=>{tracks();detectChapters()});

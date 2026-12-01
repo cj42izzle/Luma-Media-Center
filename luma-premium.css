@@ -361,3 +361,12 @@ body{background:radial-gradient(circle at 74% 0%,#192030 0%,transparent 38%),#08
 .lumaGenreBrowse button::after{content:"";z-index:-1;background:linear-gradient(0deg,#090a12ed,transparent)}
 .lumaGenreBrowse button:focus-visible{outline:3px solid #d9c4ff;outline-offset:2px}
 @media(max-width:640px){.lumaGenreBrowse{display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding:4px}.lumaGenreBrowse button{min-width:138px;min-height:82px;scroll-snap-align:start}}
+
+/* Keep core media actions reachable on small touchscreens. */
+@media(max-width:650px){
+ .lumaPersonalHero .lumaHeroActions{flex-wrap:wrap}
+ .lumaPersonalHero .lumaHeroActions>.lumaHeroWatch{display:inline-flex;align-items:center;justify-content:center;min-height:44px}
+ .lumaHomeResumeActions{flex-wrap:wrap}
+ .lumaHomeResumeActions button:last-child{display:inline-flex;align-items:center;justify-content:center;min-height:44px}
+}
+.lumaPersonalHero .lumaHeroActions button:focus-visible,.lumaHomeResumeActions button:focus-visible{outline:2px solid #d9c4ff;outline-offset:3px}
