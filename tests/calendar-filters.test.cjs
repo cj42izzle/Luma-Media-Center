@@ -161,3 +161,59 @@ test("calendar uses exact episode numbers and exposes tuning during the upcoming
  assert.equal(x.eval('LumaCalendar.__test.tuneableAiring({start:1800001,end:3600000},0)'),false);
  assert.equal(x.eval('LumaCalendar.__test.tuneableAiring({start:1800000,end:3600000},3600000)'),false);
 });
+
+async function followAction({path,watch,saveSucceeds}){
+ const x=setup({watch:[...watch]}),nodes=new Map(),writes=[];
+ let persisted=[...watch],panels=0;
+ const node=selector=>{
+  if(!nodes.has(selector))nodes.set(selector,{innerHTML:"",value:"",textContent:"",onclick:null,onchange:null,focus(){},setAttribute(){}});
+  return nodes.get(selector);
+ };
+ const follow={dataset:{followep:"tvmaze-episode:9001"}},details={dataset:{epid:"tvmaze-episode:9001"}};
+ const query=selector=>selector==="[data-followep]"?[follow]:selector==="[data-epid]"?[details]:[];
+ x.sandbox.document={querySelector:node,querySelectorAll:query,hidden:false,addEventListener(){}};
+ x.sandbox.$=node;x.sandbox.$$=query;x.sandbox.window={addEventListener(){}};
+ x.sandbox.unique=rows=>[...new Map(rows.map(row=>[row.id,row])).values()];
+ x.sandbox.modal=markup=>{node("#modal").innerHTML=markup;panels++};
+ x.sandbox.state.items.push({id:"tvmaze:303",mazeId:303,title:"Calendar Series",type:"Series"});
+ x.sandbox.save=(key,next)=>{
+  writes.push({key,next:[...next],visibleWatch:[...x.sandbox.state.watch]});
+  if(saveSucceeds)persisted=[...next];
+  return saveSucceeds;
+ };
+ const day=x.eval("LumaCalendar.__test.getSelectedDay()");
+ x.sandbox.api=async url=>url.includes("/schedule")&&new URL(url).searchParams.get("date")===day
+  ?[{id:9001,name:"Pilot",season:1,number:1,airdate:day,airtime:"",show:{id:303,name:"Calendar Series",externals:{imdb:"tt1234567"}}}]:[];
+ await x.eval("LumaCalendar.prime()");
+ x.eval("LumaCalendar.render()");
+ if(path==="details")details.onclick();
+ return {...x,writes,node,persisted:()=>persisted,panels:()=>panels,
+  click:()=>path==="details"?node("#calFollowSeries").onclick():follow.onclick()};
+}
+
+for(const path of ["row","details"]){
+ for(const removing of [false,true]){
+  const watch=removing?["series:one","tvmaze:303"]:["series:one"];
+  test("calendar "+path+" preserves "+(removing?"a saved follow":"the watchlist")+" when storage rejects the change",async()=>{
+   const x=await followAction({path,watch,saveSucceeds:false});
+   const panelCount=x.panels();
+   x.click();
+   assert.deepEqual([...x.sandbox.state.watch],watch);
+   assert.deepEqual(x.persisted(),watch);
+   assert.equal(x.writes.length,1);
+   assert.deepEqual(x.writes[0].visibleWatch,watch,"save must run before the visible watchlist changes");
+   assert.equal(x.sandbox.localStorage.getItem("luma.epcalendar.follows.v1"),null,"failed saves must not register a new follow");
+   assert.equal(x.panels(),panelCount,"failed detail saves must not show a success state");
+   await new Promise(resolve=>setImmediate(resolve));
+  });
+  test("calendar "+path+" commits a successful "+(removing?"unfollow":"follow")+" without changing other titles",async()=>{
+   const x=await followAction({path,watch,saveSucceeds:true});
+   x.click();
+   const expected=removing?["series:one"]:["series:one","tvmaze:303"];
+   assert.deepEqual(x.persisted(),expected);
+   assert.deepEqual([...x.sandbox.state.watch],expected);
+   assert.deepEqual(x.writes[0].visibleWatch,watch,"persist before exposing the new state");
+   await new Promise(resolve=>setImmediate(resolve));
+  });
+ }
+}
