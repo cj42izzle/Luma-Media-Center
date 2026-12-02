@@ -1438,8 +1438,8 @@ html[data-tv="true"] .tvStreamHome .shelfCount{font-size:13px!important;color:#b
  #modal .episodePlayGlyph{width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;max-width:32px!important;max-height:32px!important}
  #modal .episodePlayGlyph svg{width:13px!important;height:13px!important}
 }
-</style></head><body>
-<div class="app"><div class="navBackdrop" id="navBackdrop" aria-hidden="true"></div><aside class="sidebar" id="lumaSidebar"><div class="sidebarTop"><div class="logo"><img src="./luma-logo.svg" alt="" class="brandMark"><i>Luma</i></div><div class="sidebarActions"><button type="button" class="sidebarQuickSettings" id="sidebarQuickSettings" aria-label="Open Luma settings">⚙ Settings</button><button type="button" class="sidebarDismiss" id="sidebarDismiss" aria-label="Close navigation">✕</button></div></div><nav class="navigation" id="navigation" aria-label="Main navigation"></nav><div class="sideCaption">Movies · TV · Your library</div></aside><main class="main"><nav id="lumaTvNav" aria-label="Television navigation"></nav><header class="top"><button type="button" class="menuToggle" id="menuToggle" aria-controls="navigation" aria-expanded="false" aria-label="Open navigation menu"><span class="bars">☰</span><span>Menu</span></button><div><small>Your personal media universe · LUMA LIVE BUILD 33</small><h1 id="heading">Home</h1></div><button type="button" id="lumaProfileQuick" aria-label="Switch viewer profile">● You</button><div class="lumaNativeHeader"><span id="lumaAndroidBadge" class="lumaNativeBadge" hidden>● Installed on Android TV</span><button type="button" id="lumaAndroidRefresh" class="lumaNativeRefresh" hidden>↻ Refresh Luma</button><button type="button" id="lumaAndroidUpdate" class="lumaNativeRefresh" hidden>⬇ Check APK updates</button><a id="lumaAppInstallLink" class="lumaAppInstallLink" href="https://github.com/cj42izzle/Luma-Media-Center/releases/download/android-tv-preview/Luma-AndroidTV-Preview.apk" target="_blank" rel="noopener noreferrer" hidden>⬇ Install actual Android TV APK</a></div><div class="searchWrap"><span aria-hidden="true">⌕</span><input id="search" class="search" type="search" aria-label="Search movies and TV series" placeholder="Search movies, shows and anime…" autocomplete="off"></div></header><div id="content"><div class="loading">Loading your media universe…</div></div></main></div><script>(function(){try{if(/Android/i.test(navigator.userAgent)&&new URL(location.href).searchParams.get("app")!=="android"){var a=document.getElementById("lumaAppInstallLink");if(a)a.hidden=false}}catch(e){}})();</script><div id="modal"></div><div id="buildMark" role="status" aria-label="Luma app version">LUMA LIVE 33</div><div class="toast" id="toast" role="status" aria-live="polite"></div>
+</style><link rel="stylesheet" href="./refresh-controls.css?v=1"><script src="./refresh-controls.js?v=1"></script></head><body>
+<div class="app"><div class="navBackdrop" id="navBackdrop" aria-hidden="true"></div><aside class="sidebar" id="lumaSidebar"><div class="sidebarTop"><div class="logo"><img src="./luma-logo.svg" alt="" class="brandMark"><i>Luma</i></div><div class="sidebarActions"><button type="button" class="sidebarQuickSettings" id="sidebarQuickSettings" aria-label="Open Luma settings">⚙ Settings</button><button type="button" class="sidebarDismiss" id="sidebarDismiss" aria-label="Close navigation">✕</button></div></div><nav class="navigation" id="navigation" aria-label="Main navigation"></nav><div class="sideCaption">Movies · TV · Your library</div></aside><main class="main"><nav id="lumaTvNav" aria-label="Television navigation"></nav><header class="top"><button type="button" class="menuToggle" id="menuToggle" aria-controls="navigation" aria-expanded="false" aria-label="Open navigation menu"><span class="bars">☰</span><span>Menu</span></button><div><small>Your personal media universe · LUMA LIVE BUILD 33</small><h1 id="heading">Home</h1></div><button type="button" id="lumaProfileQuick" aria-label="Switch viewer profile">● You</button><div class="lumaNativeHeader"><span id="lumaAndroidBadge" class="lumaNativeBadge" hidden>● Installed on Android TV</span><button type="button" id="lumaAndroidRefresh" class="lumaNativeRefresh" hidden>↻ Refresh Luma</button><button type="button" id="lumaAndroidUpdate" class="lumaNativeRefresh" hidden>⬇ Check APK updates</button><a id="lumaAppInstallLink" class="lumaAppInstallLink" href="https://github.com/cj42izzle/Luma-Media-Center/releases/download/android-tv-preview/Luma-AndroidTV-Preview.apk" target="_blank" rel="noopener noreferrer" hidden>⬇ Install actual Android TV APK</a></div><div class="app-refresh-tools"><button type="button" id="lumaRefresh" class="app-refresh-button" aria-label="Refresh current page data"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6.1 7A7 7 0 0 1 18 6l2 3M4 15l2 3a7 7 0 0 0 11.9-1"/></svg><span data-refresh-label>Refresh</span></button><span id="lumaRefreshStatus" class="app-refresh-status" role="status" aria-live="polite"></span></div><div class="searchWrap"><span aria-hidden="true">⌕</span><input id="search" class="search" type="search" aria-label="Search movies and TV series" placeholder="Search movies, shows and anime…" autocomplete="off"></div></header><div id="content"><div class="loading">Loading your media universe…</div></div></main></div><script>(function(){try{if(/Android/i.test(navigator.userAgent)&&new URL(location.href).searchParams.get("app")!=="android"){var a=document.getElementById("lumaAppInstallLink");if(a)a.hidden=false}}catch(e){}})();</script><div id="modal"></div><div id="buildMark" role="status" aria-label="Luma app version">LUMA LIVE 33</div><div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>(function(){if("serviceWorker" in navigator)navigator.serviceWorker.getRegistrations().then(r=>Promise.all(r.filter(x=>x.scope.includes("/Luma-Media-Center/")).map(x=>x.unregister()))).catch(()=>{});if("caches" in window)caches.keys().then(keys=>Promise.all(keys.filter(k=>/^luma-v\d+$/.test(k)).map(k=>caches.delete(k)))).catch(()=>{})})();</script>
 <script>
 "use strict";
@@ -1584,9 +1584,9 @@ function titles(xs){
  return (Array.isArray(xs)?xs:[]).map(x=>normalizeTMDB(x.media_type?x:{...x,media_type:x.title?"movie":"tv"}))
   .filter(x=>x.poster||x.backdrop);
 }
-async function refresh(){
+async function refresh(force=false){
  if(!state.tmdbKey){feeds={};return}
- const previous=cached();if(previous){feeds=previous;return}
+ const previous=force?feeds:cached();if(previous&&!force){feeds=previous;return}
  const names=[["trending","trending/all/day"],["popularMovies","movie/popular"],["popularTV","tv/popular"],
   ["onAir","tv/on_the_air"],["streamingMovies","discover/movie"],["streamingTV","discover/tv"],
   ["countryMovies","discover/movie"],["countryTV","discover/tv"]];
@@ -3210,7 +3210,7 @@ const LumaCalendar=(()=>{
    +'</section>';
  }
  function render(){
-   const el=$("#content");if(!el)return;const key=isoLocal(selected);
+   const el=$("#content");if(!el||state.tab!=="Calendar")return;const key=isoLocal(selected);
    const isLoaded=loaded.has(scheduleKey(key));
    const events=sourceMode==="guide"?[]:dateRows(selected);
    let html=header()+followedStrip()+(viewMode==="week"?listDays():renderDays())+'<div class="calSelected"><div class="calSelectedTop"><h3>'+fmtDate(selected)+'</h3><span>'+(sourceMode==="guide"?"Your connected channel guide":events.length+' new episode'+(events.length===1?"":"s"))+'</span></div>';
@@ -3221,7 +3221,8 @@ const LumaCalendar=(()=>{
      else if(!busy)html+='<div class="calEmpty">'+(scopeMode()==="watchlist"?"Nothing from your watchlist today. Select All airing to discover shows.":scopeMode()==="watching"?"No new episodes for the shows you watch today.":"No confirmed new episodes on this date in loaded schedules.")+'</div>';
    }
    html+='</div>'+(sourceMode!=="episodes"?tvGuideMarkup():"")+'<p class="micro calNote">TV data by TVmaze. IPTV listings come from your provider or selected XMLTV feeds. Times are localized from source timestamps; NEW labels require explicit EPG metadata. Calendar and guide information can change.</p>';
-   el.innerHTML=html;bind();refreshCountdownLabels()
+   const update=()=>{el.innerHTML=html;bind();refreshCountdownLabels()};
+   if(window.MediaRefresh?.busy&&window.RefreshControls)window.RefreshControls.preserve(update);else update();
  }
  function bind(){
    $("#calPrev").onclick=()=>move(viewMode==="month"?-30:-7);
@@ -3258,10 +3259,10 @@ const LumaCalendar=(()=>{
  }
  function move(n){if(viewMode==="month"){selected=noon(selected.getFullYear(),selected.getMonth()+(n>0?1:-1),Math.min(selected.getDate(),28))}else selected=shifted(selected,n);refreshSelection()}
  let activeRender=0;
- async function refreshSelection(){
+ async function refreshSelection(force=false){
    const version=++activeRender,key=isoLocal(selected);busy=true;status="";render();
    try{
-     const checks=await Promise.allSettled([fetchDay(key),resolveFollowing().then(loadFollowingEpisodes)]);
+     const checks=await Promise.allSettled([fetchDay(key,force),resolveFollowing().then(loadFollowingEpisodes)]);
      if(version!==activeRender)return;
      if(checks[0].status==="rejected")status="Schedule provider unavailable. Cached dates remain accessible.";
      // Display all days in the selected week; load in small batches to
@@ -3272,12 +3273,13 @@ const LumaCalendar=(()=>{
      void (async()=>{
       for(let i=0;i<days.length;i+=2){
        if(version!==activeRender||state.tab!=="Calendar")return;
-       await Promise.allSettled(days.slice(i,i+2).map(d=>fetchDay(d)));
+       await Promise.allSettled(days.slice(i,i+2).map(d=>fetchDay(d,force)));
        if(version===activeRender&&state.tab==="Calendar")render();
       }
      })().catch(()=>{});
    }catch(err){status="Schedule unavailable: "+String(err.message||err).slice(0,100)}
    finally{if(version===activeRender){busy=false;render()}}
+   return {ok:!status,message:status||"Schedule updated"};
  }
  async function upcoming(){
    let start=today();const dates=Array.from({length:4},(_,i)=>isoLocal(shifted(start,i)));
@@ -4783,7 +4785,8 @@ const LumaIPTV=(()=>{
    +'<button class="secondary" id="iptvNextTime">Later ›</button><button class="secondary" id="iptvRefresh" '+(loading?'disabled':'')+'>'
    +(loading?'Refreshing…':'↻ Refresh')+'</button></div>';
  }
- function render(view){
+ function render(view,keepPosition=false){
+  if(typeof window!=="undefined"&&window.MediaRefresh?.busy&&window.RefreshControls&&!keepPosition)return window.RefreshControls.preserve(()=>render(view,true));
   // Provider and guide requests can finish after the viewer switches modes.
   if(typeof state!=="undefined" && state.tab && !["Live TV","Guide","Recordings"].includes(state.tab))return;
   if(["home","guide","recordings","connections"].includes(view))displayMode=view;
@@ -6006,8 +6009,10 @@ function refreshUSSpotlight(){
   if(state.tab==="Home")render();
  }).finally(()=>{usSpotlightRequest=null});
 }
-async function discover(){
- const token=++catalogRequestVersion;state.loading=true;state.message="";render();
+async function discover(options={}){
+ const refreshTab=state.tab,refreshQuery=state.q;
+ const repaint=()=>{if(!options.soft||(state.tab===refreshTab&&state.q===refreshQuery))render()};
+ const token=++catalogRequestVersion;state.loading=true;state.message="";repaint();
  let results=[],src="";
  try{
   if(state.tmdbKey){
@@ -6020,14 +6025,15 @@ async function discover(){
   }
  }catch(e){state.message="Catalog unavailable right now. Check your connection or metadata key.";src="Your library";}
  if(token!==catalogRequestVersion)return;
- await LumaReleases.refresh().catch(()=>{});
+ await LumaReleases.refresh(!!options.soft).catch(()=>{});
  if(token!==catalogRequestVersion)return;
+ const freshCatalog=results.length>0;
  const cached=store("catalog",[]);
  if(results.length)save("catalog",unique([...results,...cached]).slice(0,CATALOG_CACHE_LIMIT));
  if(!results.length)results=cached;
  if(!results.length){results=fallback.map(([id,title,type,year])=>({id,title,type,year,overview:"Browse metadata and add your authorized media sources.",poster:"",backdrop:"",source:"offline",date:year+"-01-01"}));state.message=state.message||"Showing offline catalog picks; live release information is not available."}
  state.source=src;state.items=unique([...state.library.map(normalizeOwn),...LumaReleases.all(),...results,...cached]).slice(0,MAX_CATALOG_TITLES);
- catalogMoreLoading=false;catalogEnd=false;catalogMoreError="";state.loading=false;render();
+ catalogMoreLoading=false;catalogEnd=false;catalogMoreError="";state.loading=false;repaint();
  refreshUSSpotlight();
  void recoverSavedTitles().catch(()=>{});
  void refreshRecommendations();
@@ -6041,6 +6047,7 @@ async function discover(){
    if(state.tab==="Home")render();
   }).catch(()=>{});
  }
+ return {ok:freshCatalog,message:freshCatalog?(state.message||undefined):"Catalog could not refresh. Saved titles are still available."};
 }
 async function loadMoreCatalog(){
  if(catalogMoreLoading||state.loading||catalogEnd||state.q||state.source==="Your library")return;
@@ -6115,17 +6122,19 @@ function onSearch(value){
 async function doSearch(){
  const token=++catalogRequestVersion,query=state.q;state.loading=true;
  try{
-  let results=[];
-  if(state.tmdbKey){const r=await tmdb("search/multi",{query,include_adult:"false"});results=(r.results||[]).filter(x=>["movie","tv"].includes(x.media_type)).map(normalizeTMDB)}
+  let results=[],providerAnswered=false;
+  if(state.tmdbKey){const r=await tmdb("search/multi",{query,include_adult:"false"});providerAnswered=true;results=(r.results||[]).filter(x=>["movie","tv"].includes(x.media_type)).map(normalizeTMDB)}
   else{
    const [shows,movies]=await Promise.allSettled([api("https://api.tvmaze.com/search/shows?q="+encodeURIComponent(query)),api("https://itunes.apple.com/search?country=us&entity=movie&limit=150&term="+encodeURIComponent(query))]);
+   providerAnswered=shows.status==="fulfilled"||movies.status==="fulfilled";
    results=[...(shows.status==="fulfilled"?shows.value.map(normalizeTVMaze):[]),...(movies.status==="fulfilled"?(movies.value.results||[]).map(normalizeITunes):[])];
   }
   // Search the extended movie, TV and anime directories too; global search
   // must not be limited to the small locally loaded first page.
   if(typeof LumaCatalogPlus!=="undefined"){
-   try{results.push(...await LumaCatalogPlus.search("Catalogs",query))}catch{}
+   try{results.push(...await LumaCatalogPlus.search("Catalogs",query));providerAnswered=true}catch{}
   }
+  if(!providerAnswered)throw Error("Search sources unavailable");
   if(token!==catalogRequestVersion||query!==state.q)return;
   state.items=unique([...state.library.map(normalizeOwn),...results]);state.message=results.length?"":"No matching titles found.";
  }catch(e){if(token===catalogRequestVersion)state.message="Search failed. Try again or connect TMDB in Settings."}
@@ -6973,7 +6982,8 @@ function bindHealth(){
 }
 function render(){
  const sameHome=state.tab==="Home"&&!!$("#content")?.querySelector?.(".lumaHomePage");
- const previousPlace=sameHome?snapshotBrowsingLocation():null;
+ const previousPlace=(sameHome||window.MediaRefresh?.busy)?snapshotBrowsingLocation():null;
+ try{
  paint();nav();if(document.body?.dataset)document.body.dataset.lumaSection=["Live TV","Guide","Recordings"].includes(state.tab)?"iptv":"";if(state.tab==="IPTV Library"){ $("#heading").textContent="IPTV Movie & Series Library";if(typeof LumaVODLibrary!=="undefined")LumaVODLibrary.render();else $("#content").innerHTML='<div class="notice">IPTV library is still loading. Refresh this page if it does not appear.</div>';return;}if(state.tab==="Add-ons"){ $("#heading").textContent="Luma Add-ons";LumaAddons.render();scanLanguageCards();observeLastAired();return;}if(["Live TV","Guide","Recordings"].includes(state.tab)){ $("#heading").textContent=state.tab==="Live TV"?"Live TV":state.tab==="Guide"?"TV Guide":"My Recordings";LumaIPTV.render(state.tab==="Live TV"?"home":state.tab==="Guide"?"guide":"recordings");return;}$("#heading").textContent=state.q?"Search results":state.tab;const a=state.items;let content="";if(state.tab==="Settings"){settings();return}if(state.tab==="System Health"){ $("#content").innerHTML=healthMarkup();bindHealth();return}if(state.tab==="Calendar"){LumaCalendar.start();return}if(state.tab==="Releases"){content=LumaReleases.releasePage(a)}else if(state.tab==="Collection"){content=LumaCollections.renderCollection()}else if(state.tab==="Streaming"){content=LumaCollections.providerShowcase()}else if(state.tab==="My Library"){content=libraryMarkup();}else if(state.tab==="Watchlist"){content=LumaAccounts.watchlistMarkup();}else if(state.tab==="Favorites"){content=favoritesMarkup();}else if(state.tab==="Profiles"){content=profilesMarkup();}else if(["Catalogs","Movies","TV Shows","Anime"].includes(state.tab)){content=channelSearchMarkup(state.q)+catalogMarkup(a);}else if(state.tab==="Continue Watching"){content=shelf("Pick up where you left off",libraryGroups().watching);}else{const filtered=a.filter(x=>state.tab==="Home"||state.q||(state.tab==="Movies"?x.type==="Movie":state.tab==="TV Shows"?(x.type==="Series"||x.type==="Anime"):state.tab==="Anime"?(x.type==="Anime"||(x.genres||[]).includes("Anime")):true));if(state.tab==="Home"&&!state.q){
  const homeLibrary=libraryGroups();
  const homepageModel={
@@ -7024,7 +7034,7 @@ function render(){
 
   }
   $$("[data-cine-go]").forEach(b=>b.onclick=()=>{state.tab=b.dataset.cineGo;state.q="";$("#search").value="";render();scrollTo({top:0,behavior:"smooth"})});
-}if(state.tab==="Watchlist")LumaAccounts.watchlistBind();if(state.tab==="Profiles")bindProfiles();if(state.tab==="Collection")LumaCollections.bind();bindCollections();$$("[data-collection-id]").forEach(b=>b.onclick=()=>LumaCollections.open(b.dataset.collectionId));bindHeroSwipes();scanLanguageCards();observeLastAired();if(previousPlace)restoreBrowsingLocation(previousPlace)}
+}if(state.tab==="Watchlist")LumaAccounts.watchlistBind();if(state.tab==="Profiles")bindProfiles();if(state.tab==="Collection")LumaCollections.bind();bindCollections();$$("[data-collection-id]").forEach(b=>b.onclick=()=>LumaCollections.open(b.dataset.collectionId));bindHeroSwipes();scanLanguageCards();observeLastAired();}finally{if(previousPlace)restoreBrowsingLocation(previousPlace);window.MediaRefresh?.sync()}}
 // Long-press a poster on phones/tablets, right-click on desktop, or press
 // Context Menu / Shift+F10 on the focused poster. Never hijack swipe scrolling.
 function posterActionTarget(el){
@@ -7887,6 +7897,33 @@ $("#search").addEventListener("input",e=>onSearch(e.target.value));document.addE
  if(document.documentElement.dataset.tv==="true")nav();
 });
 window.addEventListener?.("resize",()=>syncHeaderSearch());
+window.MediaRefresh=window.RefreshControls?.mount({
+ button:"lumaRefresh",status:"lumaRefreshStatus",scope:()=>state.tab+"|"+state.q+"|"+state.profile,
+ enabled:()=>!["Settings","Profiles","Add-ons","Collection","IPTV Library","Streaming"].includes(state.tab)
+  &&!$("#modal")?.innerHTML&&![...document.querySelectorAll("video,audio")].some(v=>!v.paused&&!v.ended),
+ isBusy:()=>state.loading,
+ refresh:async()=>{
+  const tab=state.tab,query=state.q;
+  if(tab==="Calendar")return LumaCalendar.refreshSelection(true);
+  if(["Live TV","Guide","Recordings"].includes(tab)){
+   await LumaIPTV.loadGuide();
+   const error=LumaIPTV.connectionAudit().error;
+   return {ok:!error,message:error||"Channels and guide checked"};
+  }
+  if(tab==="Watchlist"){
+   const provider=LumaAccounts.getSource();
+   if(provider!=="device"){const ok=await LumaAccounts.sync(provider,true);return {ok,message:ok?"Watchlist updated":"Watchlist could not refresh. Saved titles are still available."};}
+  }
+  if(["My Library","Favorites","Continue Watching","Watchlist","System Health"].includes(tab)){
+   const result=await recoverSavedTitles(null,true);
+   if(state.tab===tab)render();
+   return {ok:true,message:result.missing?"Library checked · "+result.missing+" titles still need source metadata":"Library metadata updated"};
+  }
+  if(query){await doSearch();return {ok:!/^Search failed/.test(state.message),message:state.message||undefined}}
+  return discover({soft:true});
+ }
+});
+for(const eventName of ["play","pause","ended"])document.addEventListener(eventName,()=>window.MediaRefresh?.sync(),true);
 window.LumaRender=render;paint();
 try{
  if(sessionStorage.getItem("luma.cacheCleared")==="1"){

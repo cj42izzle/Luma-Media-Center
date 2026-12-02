@@ -795,8 +795,10 @@ function refreshUSSpotlight(){
   if(state.tab==="Home")render();
  }).finally(()=>{usSpotlightRequest=null});
 }
-async function discover(){
- const token=++catalogRequestVersion;state.loading=true;state.message="";render();
+async function discover(options={}){
+ const refreshTab=state.tab,refreshQuery=state.q;
+ const repaint=()=>{if(!options.soft||(state.tab===refreshTab&&state.q===refreshQuery))render()};
+ const token=++catalogRequestVersion;state.loading=true;state.message="";repaint();
  let results=[],src="";
  try{
   if(state.tmdbKey){
@@ -809,14 +811,15 @@ async function discover(){
   }
  }catch(e){state.message="Catalog unavailable right now. Check your connection or metadata key.";src="Your library";}
  if(token!==catalogRequestVersion)return;
- await LumaReleases.refresh().catch(()=>{});
+ await LumaReleases.refresh(!!options.soft).catch(()=>{});
  if(token!==catalogRequestVersion)return;
+ const freshCatalog=results.length>0;
  const cached=store("catalog",[]);
  if(results.length)save("catalog",unique([...results,...cached]).slice(0,CATALOG_CACHE_LIMIT));
  if(!results.length)results=cached;
  if(!results.length){results=fallback.map(([id,title,type,year])=>({id,title,type,year,overview:"Browse metadata and add your authorized media sources.",poster:"",backdrop:"",source:"offline",date:year+"-01-01"}));state.message=state.message||"Showing offline catalog picks; live release information is not available."}
  state.source=src;state.items=unique([...state.library.map(normalizeOwn),...LumaReleases.all(),...results,...cached]).slice(0,MAX_CATALOG_TITLES);
- catalogMoreLoading=false;catalogEnd=false;catalogMoreError="";state.loading=false;render();
+ catalogMoreLoading=false;catalogEnd=false;catalogMoreError="";state.loading=false;repaint();
  refreshUSSpotlight();
  void recoverSavedTitles().catch(()=>{});
  void refreshRecommendations();
@@ -830,6 +833,7 @@ async function discover(){
    if(state.tab==="Home")render();
   }).catch(()=>{});
  }
+ return {ok:freshCatalog,message:freshCatalog?(state.message||undefined):"Catalog could not refresh. Saved titles are still available."};
 }
 async function loadMoreCatalog(){
  if(catalogMoreLoading||state.loading||catalogEnd||state.q||state.source==="Your library")return;
@@ -904,17 +908,19 @@ function onSearch(value){
 async function doSearch(){
  const token=++catalogRequestVersion,query=state.q;state.loading=true;
  try{
-  let results=[];
-  if(state.tmdbKey){const r=await tmdb("search/multi",{query,include_adult:"false"});results=(r.results||[]).filter(x=>["movie","tv"].includes(x.media_type)).map(normalizeTMDB)}
+  let results=[],providerAnswered=false;
+  if(state.tmdbKey){const r=await tmdb("search/multi",{query,include_adult:"false"});providerAnswered=true;results=(r.results||[]).filter(x=>["movie","tv"].includes(x.media_type)).map(normalizeTMDB)}
   else{
    const [shows,movies]=await Promise.allSettled([api("https://api.tvmaze.com/search/shows?q="+encodeURIComponent(query)),api("https://itunes.apple.com/search?country=us&entity=movie&limit=150&term="+encodeURIComponent(query))]);
+   providerAnswered=shows.status==="fulfilled"||movies.status==="fulfilled";
    results=[...(shows.status==="fulfilled"?shows.value.map(normalizeTVMaze):[]),...(movies.status==="fulfilled"?(movies.value.results||[]).map(normalizeITunes):[])];
   }
   // Search the extended movie, TV and anime directories too; global search
   // must not be limited to the small locally loaded first page.
   if(typeof LumaCatalogPlus!=="undefined"){
-   try{results.push(...await LumaCatalogPlus.search("Catalogs",query))}catch{}
+   try{results.push(...await LumaCatalogPlus.search("Catalogs",query));providerAnswered=true}catch{}
   }
+  if(!providerAnswered)throw Error("Search sources unavailable");
   if(token!==catalogRequestVersion||query!==state.q)return;
   state.items=unique([...state.library.map(normalizeOwn),...results]);state.message=results.length?"":"No matching titles found.";
  }catch(e){if(token===catalogRequestVersion)state.message="Search failed. Try again or connect TMDB in Settings."}
@@ -1762,7 +1768,8 @@ function bindHealth(){
 }
 function render(){
  const sameHome=state.tab==="Home"&&!!$("#content")?.querySelector?.(".lumaHomePage");
- const previousPlace=sameHome?snapshotBrowsingLocation():null;
+ const previousPlace=(sameHome||window.MediaRefresh?.busy)?snapshotBrowsingLocation():null;
+ try{
  paint();nav();if(document.body?.dataset)document.body.dataset.lumaSection=["Live TV","Guide","Recordings"].includes(state.tab)?"iptv":"";if(state.tab==="IPTV Library"){ $("#heading").textContent="IPTV Movie & Series Library";if(typeof LumaVODLibrary!=="undefined")LumaVODLibrary.render();else $("#content").innerHTML='<div class="notice">IPTV library is still loading. Refresh this page if it does not appear.</div>';return;}if(state.tab==="Add-ons"){ $("#heading").textContent="Luma Add-ons";LumaAddons.render();scanLanguageCards();observeLastAired();return;}if(["Live TV","Guide","Recordings"].includes(state.tab)){ $("#heading").textContent=state.tab==="Live TV"?"Live TV":state.tab==="Guide"?"TV Guide":"My Recordings";LumaIPTV.render(state.tab==="Live TV"?"home":state.tab==="Guide"?"guide":"recordings");return;}$("#heading").textContent=state.q?"Search results":state.tab;const a=state.items;let content="";if(state.tab==="Settings"){settings();return}if(state.tab==="System Health"){ $("#content").innerHTML=healthMarkup();bindHealth();return}if(state.tab==="Calendar"){LumaCalendar.start();return}if(state.tab==="Releases"){content=LumaReleases.releasePage(a)}else if(state.tab==="Collection"){content=LumaCollections.renderCollection()}else if(state.tab==="Streaming"){content=LumaCollections.providerShowcase()}else if(state.tab==="My Library"){content=libraryMarkup();}else if(state.tab==="Watchlist"){content=LumaAccounts.watchlistMarkup();}else if(state.tab==="Favorites"){content=favoritesMarkup();}else if(state.tab==="Profiles"){content=profilesMarkup();}else if(["Catalogs","Movies","TV Shows","Anime"].includes(state.tab)){content=channelSearchMarkup(state.q)+catalogMarkup(a);}else if(state.tab==="Continue Watching"){content=shelf("Pick up where you left off",libraryGroups().watching);}else{const filtered=a.filter(x=>state.tab==="Home"||state.q||(state.tab==="Movies"?x.type==="Movie":state.tab==="TV Shows"?(x.type==="Series"||x.type==="Anime"):state.tab==="Anime"?(x.type==="Anime"||(x.genres||[]).includes("Anime")):true));if(state.tab==="Home"&&!state.q){
  const homeLibrary=libraryGroups();
  const homepageModel={
@@ -1813,7 +1820,7 @@ function render(){
 
   }
   $$("[data-cine-go]").forEach(b=>b.onclick=()=>{state.tab=b.dataset.cineGo;state.q="";$("#search").value="";render();scrollTo({top:0,behavior:"smooth"})});
-}if(state.tab==="Watchlist")LumaAccounts.watchlistBind();if(state.tab==="Profiles")bindProfiles();if(state.tab==="Collection")LumaCollections.bind();bindCollections();$$("[data-collection-id]").forEach(b=>b.onclick=()=>LumaCollections.open(b.dataset.collectionId));bindHeroSwipes();scanLanguageCards();observeLastAired();if(previousPlace)restoreBrowsingLocation(previousPlace)}
+}if(state.tab==="Watchlist")LumaAccounts.watchlistBind();if(state.tab==="Profiles")bindProfiles();if(state.tab==="Collection")LumaCollections.bind();bindCollections();$$("[data-collection-id]").forEach(b=>b.onclick=()=>LumaCollections.open(b.dataset.collectionId));bindHeroSwipes();scanLanguageCards();observeLastAired();}finally{if(previousPlace)restoreBrowsingLocation(previousPlace);window.MediaRefresh?.sync()}}
 // Long-press a poster on phones/tablets, right-click on desktop, or press
 // Context Menu / Shift+F10 on the focused poster. Never hijack swipe scrolling.
 function posterActionTarget(el){
@@ -2676,6 +2683,33 @@ $("#search").addEventListener("input",e=>onSearch(e.target.value));document.addE
  if(document.documentElement.dataset.tv==="true")nav();
 });
 window.addEventListener?.("resize",()=>syncHeaderSearch());
+window.MediaRefresh=window.RefreshControls?.mount({
+ button:"lumaRefresh",status:"lumaRefreshStatus",scope:()=>state.tab+"|"+state.q+"|"+state.profile,
+ enabled:()=>!["Settings","Profiles","Add-ons","Collection","IPTV Library","Streaming"].includes(state.tab)
+  &&!$("#modal")?.innerHTML&&![...document.querySelectorAll("video,audio")].some(v=>!v.paused&&!v.ended),
+ isBusy:()=>state.loading,
+ refresh:async()=>{
+  const tab=state.tab,query=state.q;
+  if(tab==="Calendar")return LumaCalendar.refreshSelection(true);
+  if(["Live TV","Guide","Recordings"].includes(tab)){
+   await LumaIPTV.loadGuide();
+   const error=LumaIPTV.connectionAudit().error;
+   return {ok:!error,message:error||"Channels and guide checked"};
+  }
+  if(tab==="Watchlist"){
+   const provider=LumaAccounts.getSource();
+   if(provider!=="device"){const ok=await LumaAccounts.sync(provider,true);return {ok,message:ok?"Watchlist updated":"Watchlist could not refresh. Saved titles are still available."};}
+  }
+  if(["My Library","Favorites","Continue Watching","Watchlist","System Health"].includes(tab)){
+   const result=await recoverSavedTitles(null,true);
+   if(state.tab===tab)render();
+   return {ok:true,message:result.missing?"Library checked · "+result.missing+" titles still need source metadata":"Library metadata updated"};
+  }
+  if(query){await doSearch();return {ok:!/^Search failed/.test(state.message),message:state.message||undefined}}
+  return discover({soft:true});
+ }
+});
+for(const eventName of ["play","pause","ended"])document.addEventListener(eventName,()=>window.MediaRefresh?.sync(),true);
 window.LumaRender=render;paint();
 try{
  if(sessionStorage.getItem("luma.cacheCleared")==="1"){

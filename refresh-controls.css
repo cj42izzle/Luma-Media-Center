@@ -1,0 +1,16 @@
+html.app-soft-refresh,html.app-soft-refresh body{overscroll-behavior-y:contain}
+.app-refresh-tools{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;min-width:0}
+button.app-refresh-button{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:44px;padding:.65rem .9rem;border:1px solid #526079;border-radius:12px;background:#182237;color:#edf3ff;font:600 .9rem/1.25 system-ui,-apple-system,sans-serif;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+button.app-refresh-button[hidden]{display:none!important}
+button.app-refresh-button:hover{background:#22324c}
+button.app-refresh-button:focus-visible{outline:3px solid #72e8c1;outline-offset:3px}
+button.app-refresh-button:disabled{opacity:.65;cursor:wait}
+.app-refresh-button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.app-refresh-button[aria-busy=true] svg{animation:app-refresh-spin 1s linear infinite}
+.app-refresh-status{font:400 .8125rem/1.4 system-ui,-apple-system,sans-serif;color:#b7c6dc;max-width:36ch}
+.app-refresh-status[data-state=error]{color:#ffbeaf}
+.app-pull-indicator{position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;z-index:10000;padding:11px 18px;border:1px solid #536778;border-radius:24px;background:#162333;color:#effff9;font:600 .875rem/1.3 system-ui,-apple-system,sans-serif;box-shadow:0 6px 24px #0005;pointer-events:none;transform:translate(-50%,0);max-width:calc(100vw - 32px);white-space:nowrap}
+.app-pull-indicator[hidden]{display:none}
+@keyframes app-refresh-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.app-refresh-button[aria-busy=true] svg{animation:none}}
+@media(max-width:650px){.app-refresh-tools{gap:.4rem}.app-refresh-status{font-size:.8125rem}.app-refresh-tools .app-refresh-status:empty{display:none}}

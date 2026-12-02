@@ -407,7 +407,7 @@ const LumaCalendar=(()=>{
    +'</section>';
  }
  function render(){
-   const el=$("#content");if(!el)return;const key=isoLocal(selected);
+   const el=$("#content");if(!el||state.tab!=="Calendar")return;const key=isoLocal(selected);
    const isLoaded=loaded.has(scheduleKey(key));
    const events=sourceMode==="guide"?[]:dateRows(selected);
    let html=header()+followedStrip()+(viewMode==="week"?listDays():renderDays())+'<div class="calSelected"><div class="calSelectedTop"><h3>'+fmtDate(selected)+'</h3><span>'+(sourceMode==="guide"?"Your connected channel guide":events.length+' new episode'+(events.length===1?"":"s"))+'</span></div>';
@@ -418,7 +418,8 @@ const LumaCalendar=(()=>{
      else if(!busy)html+='<div class="calEmpty">'+(scopeMode()==="watchlist"?"Nothing from your watchlist today. Select All airing to discover shows.":scopeMode()==="watching"?"No new episodes for the shows you watch today.":"No confirmed new episodes on this date in loaded schedules.")+'</div>';
    }
    html+='</div>'+(sourceMode!=="episodes"?tvGuideMarkup():"")+'<p class="micro calNote">TV data by TVmaze. IPTV listings come from your provider or selected XMLTV feeds. Times are localized from source timestamps; NEW labels require explicit EPG metadata. Calendar and guide information can change.</p>';
-   el.innerHTML=html;bind();refreshCountdownLabels()
+   const update=()=>{el.innerHTML=html;bind();refreshCountdownLabels()};
+   if(window.MediaRefresh?.busy&&window.RefreshControls)window.RefreshControls.preserve(update);else update();
  }
  function bind(){
    $("#calPrev").onclick=()=>move(viewMode==="month"?-30:-7);
@@ -455,10 +456,10 @@ const LumaCalendar=(()=>{
  }
  function move(n){if(viewMode==="month"){selected=noon(selected.getFullYear(),selected.getMonth()+(n>0?1:-1),Math.min(selected.getDate(),28))}else selected=shifted(selected,n);refreshSelection()}
  let activeRender=0;
- async function refreshSelection(){
+ async function refreshSelection(force=false){
    const version=++activeRender,key=isoLocal(selected);busy=true;status="";render();
    try{
-     const checks=await Promise.allSettled([fetchDay(key),resolveFollowing().then(loadFollowingEpisodes)]);
+     const checks=await Promise.allSettled([fetchDay(key,force),resolveFollowing().then(loadFollowingEpisodes)]);
      if(version!==activeRender)return;
      if(checks[0].status==="rejected")status="Schedule provider unavailable. Cached dates remain accessible.";
      // Display all days in the selected week; load in small batches to
@@ -469,12 +470,13 @@ const LumaCalendar=(()=>{
      void (async()=>{
       for(let i=0;i<days.length;i+=2){
        if(version!==activeRender||state.tab!=="Calendar")return;
-       await Promise.allSettled(days.slice(i,i+2).map(d=>fetchDay(d)));
+       await Promise.allSettled(days.slice(i,i+2).map(d=>fetchDay(d,force)));
        if(version===activeRender&&state.tab==="Calendar")render();
       }
      })().catch(()=>{});
    }catch(err){status="Schedule unavailable: "+String(err.message||err).slice(0,100)}
    finally{if(version===activeRender){busy=false;render()}}
+   return {ok:!status,message:status||"Schedule updated"};
  }
  async function upcoming(){
    let start=today();const dates=Array.from({length:4},(_,i)=>isoLocal(shifted(start,i)));
