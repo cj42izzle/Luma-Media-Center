@@ -157,6 +157,13 @@ const LumaCalendar=(()=>{
    if(state.tab==="Calendar")render();else if(state.tab==="Home")window.LumaRender?.();
   }).catch(()=>{if(state.tab==="Calendar")render()});
  }
+ function toggleDeviceFollow(x){
+  const next=state.watch.includes(x.id)?state.watch.filter(id=>id!==x.id):[...state.watch,x.id];
+  if(!save("watch",next))return false;
+  state.watch=next;
+  registerFollow(x);
+  return true;
+ }
  function isFollowed(e){
    if(!hasFollowing())return false;
    const candidates=followedItems();
@@ -310,7 +317,7 @@ const LumaCalendar=(()=>{
      bindTuneButtons();
      $("#calFindEpisode").onclick=()=>LumaAddons.lookupTitle(x,x.imdbId||"",target);
      $("#calViewSeries").onclick=()=>{state.items=unique([x,...state.items]);openTitle(x.id).then(()=>{state.season=season;const title=state.selected;if(title?.id===x.id){showDetails();const match=$$("[data-ep]").find(el=>{try{const val=JSON.parse(decodeURIComponent(el.dataset.ep));return val.season_number===season&&val.episode_number===episode}catch{return false}});match?.scrollIntoView({block:"center",behavior:"smooth"})}})};
-     $("#calFollowSeries").onclick=()=>{state.watch=state.watch.includes(x.id)?state.watch.filter(id=>id!==x.id):[...state.watch,x.id];save("watch",state.watch);registerFollow(x);showPanel()};
+     $("#calFollowSeries").onclick=()=>{if(toggleDeviceFollow(x))showPanel()};
    };
    showPanel();
    const panel=$("#calEpisodeChannels");
@@ -437,7 +444,7 @@ const LumaCalendar=(()=>{
    });
    const events=allRows();
    $$("[data-epid]").forEach(b=>b.onclick=()=>{let e=events.find(x=>x.id===b.dataset.epid);if(e)openEpisode(e)});
-   $$("[data-followep]").forEach(b=>b.onclick=()=>{let e=events.find(x=>x.id===b.dataset.followep);if(!e)return;const x=showFrom(e);state.items=unique([x,...state.items]);state.watch=state.watch.includes(x.id)?state.watch.filter(id=>id!==x.id):[...state.watch,x.id];save("watch",state.watch);registerFollow(x);render()});
+   $$("[data-followep]").forEach(b=>b.onclick=()=>{let e=events.find(x=>x.id===b.dataset.followep);if(!e)return;const x=showFrom(e);state.items=unique([x,...state.items]);if(toggleDeviceFollow(x))render()});
  }
  function moveWeek(direction){
   if(direction!==-1&&direction!==1)return;
