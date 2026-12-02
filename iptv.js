@@ -966,7 +966,8 @@ const LumaIPTV=(()=>{
    +'<button class="secondary" id="iptvNextTime">Later ›</button><button class="secondary" id="iptvRefresh" '+(loading?'disabled':'')+'>'
    +(loading?'Refreshing…':'↻ Refresh')+'</button></div>';
  }
- function render(view){
+ function render(view,keepPosition=false){
+  if(typeof window!=="undefined"&&window.MediaRefresh?.busy&&window.RefreshControls&&!keepPosition)return window.RefreshControls.preserve(()=>render(view,true));
   // Provider and guide requests can finish after the viewer switches modes.
   if(typeof state!=="undefined" && state.tab && !["Live TV","Guide","Recordings"].includes(state.tab))return;
   if(["home","guide","recordings","connections"].includes(view))displayMode=view;

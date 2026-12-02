@@ -141,9 +141,9 @@ function titles(xs){
  return (Array.isArray(xs)?xs:[]).map(x=>normalizeTMDB(x.media_type?x:{...x,media_type:x.title?"movie":"tv"}))
   .filter(x=>x.poster||x.backdrop);
 }
-async function refresh(){
+async function refresh(force=false){
  if(!state.tmdbKey){feeds={};return}
- const previous=cached();if(previous){feeds=previous;return}
+ const previous=force?feeds:cached();if(previous&&!force){feeds=previous;return}
  const names=[["trending","trending/all/day"],["popularMovies","movie/popular"],["popularTV","tv/popular"],
   ["onAir","tv/on_the_air"],["streamingMovies","discover/movie"],["streamingTV","discover/tv"],
   ["countryMovies","discover/movie"],["countryTV","discover/tv"]];
