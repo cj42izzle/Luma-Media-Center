@@ -14,16 +14,16 @@ const data={source:["device","trakt","simkl"].includes(previous.source)?previous
  lists:{trakt:[],simkl:[],...(previous.lists||{})},fetched:{trakt:0,simkl:0,...(previous.fetched||{})},
  lastError:previous.lastError||"",simklActivity:previous.simklActivity||null};
 for(const provider of ["trakt","simkl"]){if(!Array.isArray(data.lists[provider]))data.lists[provider]=[]}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch{toast("Cannot save preferences in this browser")}}
+function persist(next=data){try{localStorage.setItem(KEY,JSON.stringify(next));return true}catch{toast("Cannot save preferences in this browser");return false}}
 function escapeText(x){return safe(String(x??""))}
 function sources(){return ["device","trakt","simkl"]}
-function choose(source){if(!sources().includes(source))return;data.source=source;persist();if(state.tab==="Watchlist")render()}
+function choose(source){if(!sources().includes(source))return false;if(!persist({...data,source}))return false;data.source=source;watchView.combined=false;watchView.page=0;if(state.tab==="Watchlist")render();return true}
 function getSource(){return data.source}
 function online(service){return !!(data.tokens[service]?.access_token)}
 function randomBase64url(){const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);return Array.from(bytes,x=>x.toString(16).padStart(2,"0")).join("")}
 async function shaChallenge(verifier){const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier));return btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_")}
 function exactRedirect(){return location.origin+location.pathname}
-function updateID(provider,val){const id=String(val||"").trim();if(!/^[A-Za-z0-9_-]{8,150}$/.test(id)){toast("Enter a valid public client ID, never a client secret.");return false}data.ids[provider]=id;persist();toast("Public "+provider+" client ID saved.");return true}
+function updateID(provider,val){const id=String(val||"").trim();if(!/^[A-Za-z0-9_-]{8,150}$/.test(id)){toast("Enter a valid public client ID, never a client secret.");return false}const ids={...data.ids,[provider]:id};if(!persist({...data,ids}))return false;data.ids=ids;toast("Public "+provider+" client ID saved.");return true}
 function normalizeTraktRow(row){
 const obj=row.movie||row.show||row.episode?.show;
 if(!obj)return null;
@@ -204,7 +204,7 @@ function watchlistMarkup(){
  return html;
 }
 function watchlistBind(){
- $$("[data-list-source]").forEach(b=>b.onclick=()=>{watchView.combined=false;watchView.page=0;choose(b.dataset.listSource)});
+ $$("[data-list-source]").forEach(b=>b.onclick=()=>choose(b.dataset.listSource));
  if($("#watchCombined"))$("#watchCombined").onclick=()=>{watchView.combined=true;watchView.page=0;render()};
  if($("#watchSeparate"))$("#watchSeparate").onclick=()=>{watchView.combined=false;watchView.page=0;render()};
  if($("#syncSelected"))$("#syncSelected").onclick=()=>sync(data.source,true);
