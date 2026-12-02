@@ -10,13 +10,17 @@ function setup(responses = [], initialAccount = null) {
   if (initialAccount) stored.set('luma.accounts.v1', JSON.stringify(initialAccount));
   const buttons = [{dataset:{deviceConnect:'trakt'},onclick:null},{dataset:{deviceConnect:'simkl'},onclick:null}];
   const browserButtons = [{dataset:{browserConnect:'trakt'},onclick:null},{dataset:{browserConnect:'simkl'},onclick:null}];
-  const localStorage = {getItem:k=>stored.get(k)||null,setItem:(k,v)=>stored.set(k,v),removeItem:k=>stored.delete(k)};
+  const saveButtons = ['trakt','simkl','simklDevice'].map(provider=>({dataset:{clientSave:provider},onclick:null}));
+  const listButtons = ['device','trakt','simkl'].map(provider=>({dataset:{listSource:provider},onclick:null}));
+  let failSaving=false;
+  const notices=[];
+  const localStorage = {getItem:k=>stored.get(k)||null,setItem:(k,v)=>{if(failSaving)throw new Error('Storage unavailable');stored.set(k,v)},removeItem:k=>stored.delete(k)};
   const nodes = new Map();
   function element(id) { if (!nodes.has(id)) nodes.set(id, {id,hidden:true,value:'',textContent:'',href:'',classList:{toggle(){}},focus(){},onclick:null}); return nodes.get(id); }
   const calls=[]; const timers=new Map(); let nextTimer=1; let now=100000;
   const state={tab:'',watch:['local1'],items:[]};
   const context={location:{origin:'https://example.test',pathname:'/luma/'},localStorage,sessionStorage:localStorage,state,
-    safe:String,toast(){},render(){},$:(selector)=>element(selector.replace(/^#/,'')), $$:(selector)=> selector==='[data-device-connect]' ? buttons : selector==='[data-browser-connect]' ? browserButtons : [],
+    safe:String,toast(message){notices.push(message)},render(){},$:(selector)=>element(selector.replace(/^#/,'')), $$:(selector)=> selector==='[data-device-connect]' ? buttons : selector==='[data-browser-connect]' ? browserButtons : selector==='[data-client-save]' ? saveButtons : selector==='[data-list-source]' ? listButtons : [],
     crypto:{subtle:{}},Date:class extends Date {static now(){return now}},
     setTimeout:(fn,delay)=>{const id=nextTimer++;timers.set(id,{fn,delay});return id},
     clearTimeout:(id)=>timers.delete(id),
@@ -24,8 +28,63 @@ function setup(responses = [], initialAccount = null) {
     fetch:async(url,opts)=>{calls.push({url,opts}); const response=responses.shift(); if(!response)throw Error('Unexpected fetch');return {ok:response.ok,status:response.status,json:async()=>response.body};}
   };
   vm.createContext(context);vm.runInContext(source+'\nthis.accounts=LumaAccounts;',context);
-  return {app:context.accounts,store:stored,element,buttons,browserButtons,calls,timers,state,setNow:v=>now=v, runTimer:async()=>{const [id,t]=timers.entries().next().value;timers.delete(id);await t.fn();}};
+  return {app:context.accounts,store:stored,element,buttons,browserButtons,saveButtons,listButtons,notices,calls,timers,state,failSaving:v=>failSaving=v,setNow:v=>now=v, runTimer:async()=>{const [id,t]=timers.entries().next().value;timers.delete(id);await t.fn();}};
 }
+
+test('failed source selection preserves combined browsing and pagination until a successful retry',()=>{
+  const titles=Array.from({length:52},(_,i)=>({id:'simkl:'+i,title:'Film '+i,type:'Movie',source:'simkl'}));
+  const x=setup([],{source:'device',lists:{trakt:[],simkl:titles}});
+  x.app.watchlistBind();
+  x.element('watchCombined').onclick();
+  x.element('watchNext').onclick();
+  const before=x.app.watchlistMarkup();
+  assert.match(before,/✓ Browsing together/);
+  assert.match(before,/Page 2 of 3/);
+  x.failSaving(true);
+  x.listButtons[2].onclick();
+  assert.equal(x.app.watchlistMarkup(),before);
+  assert.equal(x.app.getSource(),'device');
+  x.failSaving(false);
+  x.listButtons[2].onclick();
+  const after=x.app.watchlistMarkup();
+  assert.equal(x.app.getSource(),'simkl');
+  assert.doesNotMatch(after,/✓ Browsing together/);
+  assert.match(after,/Page 1 of 3/);
+});
+
+test('failed library preference save retains the prior selection and durable account data',()=>{
+  const x=setup([],{source:'device',ids:{trakt:'original-id'},lists:{trakt:[],simkl:[]}});
+  const before=x.store.get('luma.accounts.v1');
+  const titles=x.store.get('luma.device.titles.v1');
+  x.failSaving(true);
+  x.app.choose('trakt');
+  assert.equal(x.app.getSource(),'device');
+  assert.equal(x.store.get('luma.accounts.v1'),before);
+  assert.equal(x.store.get('luma.device.titles.v1'),titles);
+  assert.match(x.notices.at(-1),/Cannot save preferences/);
+  x.failSaving(false);
+  x.app.choose('trakt');
+  assert.equal(x.app.getSource(),'trakt');
+  assert.equal(JSON.parse(x.store.get('luma.accounts.v1')).source,'trakt');
+});
+
+for(const provider of ['trakt','simkl','simklDevice'])test('failed '+provider+' public-ID save does not replace the prior ID or report success',()=>{
+  const x=setup([],{ids:{[provider]:'original-id'},source:'device'});
+  const before=x.store.get('luma.accounts.v1');
+  x.app.bindSettings();
+  x.element(provider+'ClientId').value='replacement-id';
+  x.failSaving(true);
+  x.saveButtons.find(b=>b.dataset.clientSave===provider).onclick();
+  assert.match(x.app.settingsMarkup(),/value="original-id"/);
+  assert.doesNotMatch(x.app.settingsMarkup(),/value="replacement-id"/);
+  assert.equal(x.store.get('luma.accounts.v1'),before);
+  assert.match(x.notices.at(-1),/Cannot save preferences/);
+  assert.ok(x.notices.every(message=>!message.includes('client ID saved')));
+  x.failSaving(false);
+  x.saveButtons.find(b=>b.dataset.clientSave===provider).onclick();
+  assert.equal(JSON.parse(x.store.get('luma.accounts.v1')).ids[provider],'replacement-id');
+  assert.match(x.notices.at(-1),/client ID saved/);
+});
 
 test('source selection remains isolated and on-device snapshots survive',()=>{
   const x=setup();
