@@ -757,3 +757,15 @@ html[data-tv="true"] .tvStreamHome .railActions .shelfViewAll:focus-visible{
  outline:4px solid #9ce4ff!important;outline-offset:3px!important;background:#21577b!important;
 }
 html[data-tv="true"] .tvStreamHome .shelfCount{font-size:13px!important;color:#b8c9dc!important}
+
+/* Stable TV shell: fixed geometry independent of focus and drawer state. */
+html[data-tv="true"]{--luma-tv-rail:clamp(150px,17vw,240px);overflow-x:hidden!important}
+html[data-tv="true"] body #lumaTvNav{box-sizing:border-box!important;position:fixed!important;inset:0 auto 0 0!important;width:var(--luma-tv-rail)!important;min-width:var(--luma-tv-rail)!important;max-width:var(--luma-tv-rail)!important;height:100vh!important;height:100dvh!important;transform:none!important;transition:none!important;overflow:hidden!important;z-index:40!important;gap:10px!important;padding:12px!important}
+html[data-tv="true"] body .main{box-sizing:border-box!important;width:calc(100% - var(--luma-tv-rail))!important;max-width:calc(100% - var(--luma-tv-rail))!important;margin:0 0 0 var(--luma-tv-rail)!important;min-width:0!important;transform:none!important;transition:none!important}
+html[data-tv="true"] body.tvNavigationReady .sidebar,html[data-tv="true"] body.tvNavigationReady .navBackdrop,html[data-tv="true"] body.tvNavigationReady #menuToggle{display:none!important}
+html[data-tv="true"] #lumaTvNav .tvNavRail{flex:1 1 0!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important}
+html[data-tv="true"] #lumaTvNav .tvNavTab,html[data-tv="true"] #lumaTvNav .tvNavTool{min-width:0!important;max-width:100%!important;min-height:44px!important;transform:none!important;transition:none!important;overflow:hidden!important}
+html[data-tv="true"] #lumaTvNav .tvNavTools{gap:3px!important;padding-top:6px!important}
+html[data-tv="true"] #lumaTvNav .tvNavLabel{overflow:hidden!important;text-overflow:ellipsis!important}
+html[data-tv="true"] .iptvGuideScroll{min-height:0!important;max-height:max(180px,calc(100dvh - 215px))!important;overflow:auto!important}
+html[data-tv="true"] #content{min-width:0!important;max-width:100%!important}
