@@ -6,9 +6,10 @@
   let priorFocus=null;
   const drawerQuery=window.matchMedia("(max-width:790px), (orientation:landscape) and (max-height:650px) and (max-width:1150px)");
   function isTV(){return document.documentElement.dataset.tv==="true"||document.documentElement.dataset.lumaNative==="android-tv"||window.LumaNativePlatform==="android-tv"}
-  function drawerMode(){return isTV()||drawerQuery.matches}
-  function openMenu(){if(!drawerMode())return;priorFocus=document.activeElement;body.classList.add("nav-open");toggle.setAttribute("aria-expanded","true");side.removeAttribute("inert");side.setAttribute("aria-hidden","false");const first=nav.querySelector(".navbutton.active")||nav.querySelector(".navbutton");if(first)revealSidebarItem(first)}
-  function closeMenu(focusBack=true){const wasOpen=body.classList.contains("nav-open");body.classList.remove("nav-open");toggle.setAttribute("aria-expanded","false");if(drawerMode())side.setAttribute("inert","");else side.removeAttribute("inert");side.setAttribute("aria-hidden",drawerMode()?"true":"false");if(wasOpen&&(focusBack||side.contains(document.activeElement))){const back=focusBack&&priorFocus&&document.contains(priorFocus)?priorFocus:toggle;back.focus({preventScroll:true})}}
+  function fixedRail(){const rail=document.getElementById("lumaTvNav");return isTV()&&rail&&rail.getClientRects().length?rail:null}
+  function drawerMode(){return !fixedRail()&&(isTV()||drawerQuery.matches)}
+  function openMenu(){const rail=fixedRail();if(rail){closeMenu(false);focusAndReveal(rail.querySelector(".tvNavTab.active")||rail.querySelector("button"));return}if(!drawerMode())return;priorFocus=document.activeElement;body.classList.add("nav-open");toggle.setAttribute("aria-expanded","true");side.removeAttribute("inert");side.setAttribute("aria-hidden","false");const first=nav.querySelector(".navbutton.active")||nav.querySelector(".navbutton");if(first)revealSidebarItem(first)}
+  function closeMenu(focusBack=true){const wasOpen=body.classList.contains("nav-open");body.classList.remove("nav-open");toggle.setAttribute("aria-expanded","false");if(drawerMode()||fixedRail())side.setAttribute("inert","");else side.removeAttribute("inert");side.setAttribute("aria-hidden",drawerMode()||fixedRail()?"true":"false");if(wasOpen&&(focusBack||side.contains(document.activeElement))){const back=focusBack&&priorFocus&&document.contains(priorFocus)?priorFocus:toggle;back.focus({preventScroll:true})}}
   toggle.addEventListener("click",()=>body.classList.contains("nav-open")?closeMenu():openMenu());
   dismiss.addEventListener("click",()=>closeMenu());
   backdrop.addEventListener("click",()=>closeMenu());
@@ -52,6 +53,8 @@
     if(body.classList.contains("nav-open")&&side.contains(target))return revealSidebarItem(target);
     if(!target)return false;
     target.focus({preventScroll:true});
+    const rail=fixedRail();
+    if(rail?.contains(target)){const port=target.closest(".tvNavRail")||rail;const r=target.getBoundingClientRect(),p=port.getBoundingClientRect();if(r.bottom>p.bottom)port.scrollTop+=r.bottom-p.bottom;else if(r.top<p.top)port.scrollTop-=p.top-r.top;return true}
     const sticky=document.querySelector(".top");
     const rect=target.getBoundingClientRect();
     const headerBottom=sticky?.getBoundingClientRect().bottom||0;
@@ -64,7 +67,9 @@
     const dialog=document.querySelector(".lumaPlayerPortal[role=dialog]")||document.querySelector("#modal [role=dialog]");
     const drawerOpen=drawerMode()&&body.classList.contains("nav-open");
     const scope=dialog||(drawerOpen?side:(isTV()?document:document));
-    const list=focusables(scope);
+    let list=focusables(scope);
+    const rail=!dialog&&!drawerOpen?fixedRail():null;
+    if(rail)list=list.filter(e=>!side.contains(e));
     if(!list.length)return false;
     const active=document.activeElement,vertical=direction==="ArrowDown"||direction==="ArrowUp";
     const sign=(direction==="ArrowDown"||direction==="ArrowRight")?1:-1;
@@ -84,10 +89,14 @@
       }
       return focusAndReveal(list.find(e=>e.classList?.contains("active"))||list[0]);
     }
+    if(rail&&rail.contains(active)&&vertical){const items=focusables(rail),i=items.indexOf(active);const next=items[i+sign];return next?focusAndReveal(next):true}
+    if(rail&&rail.contains(active)&&direction==="ArrowLeft")return true;
     const ar=active.getBoundingClientRect(),ax=ar.left+ar.width/2,ay=ar.top+ar.height/2;
     const candidates=[];
     for(const e of list){
       if(e===active)continue;
+      if(rail&&vertical&&!rail.contains(active)&&rail.contains(e))continue;
+      if(rail&&rail.contains(active)&&direction==="ArrowRight"&&rail.contains(e))continue;
       const r=e.getBoundingClientRect(),dx=r.left+r.width/2-ax,dy=r.top+r.height/2-ay;
       const primary=(vertical?dy:dx)*sign,perp=Math.abs(vertical?dx:dy);
       // Ignore same-row jitter on Up/Down and same-column jitter on Left/Right.
@@ -209,7 +218,7 @@
       return;
     }
     if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key))return;
-  if(isTV()&&!body.classList.contains("nav-open")&&e.key==="ArrowUp"
+  if(isTV()&&!fixedRail()&&!body.classList.contains("nav-open")&&e.key==="ArrowUp"
     &&document.activeElement?.closest?.("#content")
     &&document.activeElement.getBoundingClientRect?.().top<190){
     const rail=document.getElementById("lumaTvNav");
