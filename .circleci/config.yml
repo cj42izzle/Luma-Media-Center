@@ -1,0 +1,39 @@
+# Migration candidate only: no automatic builds, deployment or signing contexts.
+# Keep existing GitHub Pages publication and required checks until an exact-head
+# candidate passes and any branch-protection migration is independently verified.
+version: 2.1
+parameters:
+  verify_candidate:
+    type: boolean
+    default: false
+jobs:
+  verify_luma:
+    docker:
+      - image: node:22-bookworm
+    resource_class: medium
+    steps:
+      - checkout
+      - run:
+          name: Verify exact candidate revision and install Linux test dependencies
+          command: |
+            set -eu
+            test "$(git rev-parse HEAD)" = "$CIRCLE_SHA1"
+            node --version
+            apt-get update
+            apt-get install -y --no-install-recommends python3 python3-venv python-is-python3
+      - run:
+          name: Website and signing-boundary regression checks
+          command: timeout 15m bash scripts/ci/luma-website-check.sh
+          no_output_timeout: 10m
+      - run:
+          name: Recorder tests
+          command: timeout 10m bash scripts/ci/luma-recorder-check.sh
+      - run:
+          name: Mobile WebKit acceptance
+          command: timeout 15m bash scripts/ci/luma-mobile-webkit.sh
+          no_output_timeout: 10m
+workflows:
+  luma_migration_candidate:
+    when: << pipeline.parameters.verify_candidate >>
+    jobs:
+      - verify_luma

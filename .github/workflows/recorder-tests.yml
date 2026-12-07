@@ -21,12 +21,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Check Python syntax
-        run: python -m compileall -q recorder
-      - name: Test XMLTV and recording rules
-        run: cd recorder && python -m unittest -v test_recorder.py test_dvr_quality.py test_xtream.py
-      - name: Confirm Docker configuration files
-        run: |
-          test -s recorder/Dockerfile
-          test -s recorder/docker-compose.yml
-          test -s recorder/Caddyfile
+      - name: Check recorder syntax, tests and deployment configuration
+        run: bash scripts/ci/luma-recorder-check.sh
