@@ -1,0 +1,9 @@
+# Luma CI cost consolidation
+
+The Android TV preview APK and unsigned iPhone preview workflows are manual-only. Native APK builds still lint and compile, retain the existing main-only publication and signing behavior, and publish the APK, checksum and update manifest only on a successful main build. The iPhone preview still runs both simulator and unsigned device compilation. No new native package is automatically compiled for a push or pull request. Download temporary preview artifacts within one day. The existing Android preview release remains separate from temporary artifacts. The signed iPhone IPA workflow is already manual and retains its existing seven-day download window.
+
+Website and recorder checks remain automatic and retain their existing job identities, triggers and verification commands. GitHub Pages publication remains unchanged. The scripts in scripts/ci/ are shared with the opt-in CircleCI candidate. This avoids maintaining different test suites and permits a controlled migration without disabling the only established web/recorder verification gates.
+
+The CircleCI candidate uses the same website, recorder and pinned Playwright WebKit tests, with no deployment or signing secrets. Connect the existing Luma project in CircleCI if needed. Run exactly one reviewed candidate with verify_candidate=true and confirm the exact source SHA and all three test stages. Only then migrate required checks or remove redundant automatic GitHub web/recorder jobs. The candidate is disabled by default and has not been executed by this source change. Do not treat skipped checks as passed. Verify native releases on their actual devices; web acceptance is not native acceptance.
+
+No changes to the application runtime, signing identities, protected settings, billing, existing stored artifacts or GitHub Pages publishing configuration.

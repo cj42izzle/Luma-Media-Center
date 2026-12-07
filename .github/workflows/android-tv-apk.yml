@@ -1,21 +1,8 @@
 name: Android TV APK Preview
 
+# Build installable Android packages only when explicitly requested. Web changes do not require a new APK.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'android-tv/**'
-      - 'luma-logo.svg'
-      - 'luma-tv-banner.svg'
-      - '.github/workflows/android-tv-apk.yml'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'android-tv/**'
-      - 'luma-logo.svg'
-      - 'luma-tv-banner.svg'
-      - '.github/workflows/android-tv-apk.yml'
 
 permissions:
   contents: write
@@ -186,7 +173,7 @@ jobs:
         with:
           name: Luma-AndroidTV-Preview-APK
           path: dist/
-          retention-days: 30
+          retention-days: 1
           if-no-files-found: error
 
       - name: Publish preview release for easy sideloading

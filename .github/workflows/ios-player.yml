@@ -1,16 +1,8 @@
 name: Luma iPhone Native Player Check
+# Expensive unsigned simulator/device previews are on demand; the signed installation workflow stays separate.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'ios/**'
-      - '.github/workflows/ios-player.yml'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'ios/**'
-      - '.github/workflows/ios-player.yml'
   workflow_dispatch:
+
 permissions:
   contents: read
 jobs:
@@ -34,7 +26,7 @@ jobs:
             ios/LumaIOS
             ios/README.md
             ios/SIGNING.md
-          retention-days: 7
+          retention-days: 1
           if-no-files-found: error
       - name: Compile iPhone simulator build without signing
         working-directory: ios
@@ -60,7 +52,7 @@ jobs:
         with:
           name: Luma-iOS-UNSIGNED-preview
           path: ${{ runner.temp }}/LumaIOS-unsigned.ipa
-          retention-days: 7
+          retention-days: 1
           if-no-files-found: error
       - name: Explain signing requirement
         run: |
