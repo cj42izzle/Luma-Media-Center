@@ -146,7 +146,7 @@ function writeLocalRecord(key,payload,optional=false){
 }
 function compactCatalogCache(rows){
  return (Array.isArray(rows)?rows:[]).filter(x=>x?.id&&x?.title&&x.source!=="personal").slice(0,360).map(x=>{
-  const keys=["id","title","type","year","source","poster","backdrop","imdbId","tmdbId","mediaType","mazeId","animeId","kitsuId","itunesId","original_language","date","usReleaseDate","usPremiereTime","usRentalChecked","usStreamChecked","usStreamProviders","usDigitalDate","streamListPosition","tmdbTrending","origin_country","mazeWeight","cinemaRegion","cinemaVerified","theatricalDate","rating","genreNames","genres","englishDub","english_dub","dubbed_languages","dubbedLanguages","audioLanguages","audio_languages","availableAudioLanguages","audio_tracks","audioTracks"];
+  const keys=["id","title","type","year","source","poster","backdrop","imdbId","tmdbId","mediaType","mazeId","animeId","kitsuId","itunesId","original_language","date","usReleaseDate","usPremiereTime","usRentalChecked","usRentalObservedAt","usStreamChecked","usStreamObservedAt","usStreamProviders","usDigitalDate","streamListPosition","tmdbTrending","origin_country","mazeWeight","cinemaRegion","cinemaVerified","theatricalDate","rating","genreNames","genres","englishDub","english_dub","dubbed_languages","dubbedLanguages","audioLanguages","audio_languages","availableAudioLanguages","audio_tracks","audioTracks"];
   const item={};for(const k of keys)if(x[k]!==undefined)item[k]=x[k];return item;
  });
 }
@@ -749,9 +749,14 @@ async function recentStreamingSpotlights(){
   const recentTheater=dates.some(r=>[2,3].includes(r.type)&&r.release_date?.slice(0,10)>=since&&r.release_date.slice(0,10)<=today);
   const offers=detail["watch/providers"]?.results?.US;
   const names=[...(offers?.flatrate||[]),...(offers?.free||[]),...(offers?.ads||[])].map(p=>p.provider_name).filter(Boolean);
-  if(!firstDigital||firstDigital<since||firstDigital>today||recentTheater||!names.length)return null;
-  return {...normalizeTMDB({...row,media_type:"movie"}),usReleaseDate:firstDigital,usDigitalDate:firstDigital,
-   usStreamProviders:[...new Set(names)],usStreamChecked:Date.now(),streamListPosition:i+1,tmdbTrending:trending.has(row.id)};
+  if(detail.id!=null&&String(detail.id)!==String(row.id))return null;
+  const observedAt=Date.now(),base=normalizeTMDB({...row,media_type:"movie"});
+  // Transport failures or unusable responses do not revoke a previous
+  // verified receipt. A complete returned offer/date response can.
+  if(!Array.isArray(detail.release_dates?.results)||!detail["watch/providers"]?.results||typeof detail["watch/providers"].results!=="object")return null;
+  if(!firstDigital||firstDigital<since||firstDigital>today||recentTheater||!names.length)return {...base,usReleaseDate:firstDigital||null,usDigitalDate:firstDigital||null,usStreamProviders:[],usStreamChecked:null,usStreamObservedAt:observedAt};
+  return {...base,usReleaseDate:firstDigital,usDigitalDate:firstDigital,
+   usStreamProviders:[...new Set(names)],usStreamChecked:observedAt,usStreamObservedAt:observedAt,streamListPosition:i+1,tmdbTrending:trending.has(row.id)};
  }));
  return checked.flatMap(r=>r.status==="fulfilled"&&r.value?[r.value]:[]);
 }
@@ -779,21 +784,81 @@ function refreshUSSpotlight(){
   const pages=await Promise.allSettled([ids.slice(0,50),ids.slice(50,100)].filter(batch=>batch.length).map(batch=>
    api("https://itunes.apple.com/lookup?country=US&entity=movie&id="+batch.join(","))));
   const rentals=new Map(pages.flatMap(r=>r.status==="fulfilled"?r.value.results||[]:[])
-   .filter(x=>x.kind==="feature-movie" && x.country==="USA" && x.currency==="USD" &&
-    (Number(x.trackRentalPrice)>0||Number(x.trackHdRentalPrice)>0)).map(x=>[String(x.trackId),x]));
+   .filter(x=>x.kind==="feature-movie" && x.country==="USA" && x.currency==="USD").map(x=>[String(x.trackId),x]));
   return chart.flatMap(x=>{
    const offer=rentals.get(String(x.itunesId));
-   return offer?[{...x,usReleaseDate:offer.releaseDate,usRentalChecked:Date.now()}]:[];
+   const observedAt=Date.now();return offer?[{...x,usReleaseDate:offer.releaseDate||null,usRentalChecked:(Number(offer.trackRentalPrice)>0||Number(offer.trackHdRentalPrice)>0)?observedAt:null,usRentalObservedAt:observedAt}]:[];
   });
  });
  usSpotlightRequest=Promise.allSettled([films,tvChart,...shows,recentStreamingSpotlights()]).then(results=>{
   const titles=results.flatMap(r=>r.status==="fulfilled"?r.value:[]);
-  const picks=unique(titles.filter(homeReleaseFilter()));
-  if(!picks.length)return;
-  state.items=unique([...picks,...state.items]);
-  save("catalog",unique([...picks,...store("catalog",[])]));
+  if(!titles.length)return;
+  const cached=store("catalog",[]),checked=retainDiscoveryReleaseProof(unique(titles),[...state.items,...cached]);
+  const picks=unique(checked.filter(homeReleaseFilter()));
+  if(!state.q)state.items=unique([...picks,...canonicalReleaseRows(state.items,checked)]).slice(0,MAX_CATALOG_TITLES);
+  else state.items=canonicalReleaseRows(state.items,checked);
+  save("catalog",unique([...picks,...checked,...canonicalReleaseRows(cached,checked)]).slice(0,CATALOG_CACHE_LIMIT));
   if(state.tab==="Home")render();
  }).finally(()=>{usSpotlightRequest=null});
+}
+// Release evidence is separate from generic discovery metadata. Absence of
+// an enrichment field is not proof the verified provider withdrew a title.
+const RELEASE_RENTAL=["usRentalChecked","usRentalObservedAt"];
+const RELEASE_STREAM=["usStreamChecked","usStreamObservedAt","usStreamProviders","usDigitalDate"];
+const RELEASE_FIELDS=["usReleaseDate","usPremiereTime",...RELEASE_RENTAL,...RELEASE_STREAM];
+const ownReleaseField=(row,key)=>Object.prototype.hasOwnProperty.call(row||{},key);
+function releaseDay(value){
+ const day=typeof value==="string"?value.match(/^(\d{4}-\d{2}-\d{2})(?:T|$)/)?.[1]:"";
+ if(!day)return "";
+ const time=Date.parse(day+"T00:00:00Z");
+ return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===day?day:"";
+}
+function releaseCheckFresh(value,now=Date.now()){return typeof value==="number"&&Number.isFinite(value)&&value<=now&&value>now-86400000;}
+function releaseIdentityMatches(a,b){
+ if(!a?.id||a.id!==b?.id||!a.type||a.type!==b.type||a.source==="personal"||b.source==="personal")return false;
+ if(a.title&&b.title&&a.title.trim().toLowerCase()!==b.title.trim().toLowerCase())return false;
+ return !["imdbId","tmdbId","mazeId","itunesId","year"].some(k=>a[k]!=null&&b[k]!=null&&String(a[k])!==String(b[k]));
+}
+function validStreamingProof(item,day,now=Date.now()){
+ return !!day&&releaseDay(item.usDigitalDate)===day&&Array.isArray(item.usStreamProviders)&&item.usStreamProviders.length>0&&item.usStreamProviders.every(x=>typeof x==="string"&&x.trim())&&releaseCheckFresh(item.usStreamChecked,now);
+}
+function retainDiscoveryReleaseProof(results,prior,now=Date.now()){
+ const today=new Date(now).toISOString().slice(0,10),byId=new Map();
+ for(const old of prior||[])if(old?.id){const rows=byId.get(old.id)||[];rows.push(old);byId.set(old.id,rows);}
+ return (results||[]).map(item=>{
+  const candidates=byId.get(item?.id)||[];
+  if(!candidates.length||item.cinemaVerified||!releaseIdentityMatches(item,candidates[0]))return item;
+  const out={...item};
+  const fill=(old,keys)=>{for(const k of keys)if(!ownReleaseField(out,k)&&ownReleaseField(old,k))out[k]=Array.isArray(old[k])?[...old[k]]:old[k];};
+  const donor=keys=>candidates.find(old=>keys.some(k=>ownReleaseField(old,k)));
+  const negative=(old,field,observed)=>old&&releaseIdentityMatches(item,old)&&!old.cinemaVerified&&ownReleaseField(old,field)&&old[field]===null&&(!ownReleaseField(old,observed)||releaseCheckFresh(old[observed],now));
+  const validDate=old=>old&&releaseIdentityMatches(item,old)&&!old.cinemaVerified&&releaseDay(old.usReleaseDate)&&releaseDay(old.usReleaseDate)<=today&&(!ownReleaseField(item,"usReleaseDate")||releaseDay(item.usReleaseDate)===releaseDay(old.usReleaseDate));
+  if(item.type==="Movie"){
+   const rental=donor(RELEASE_RENTAL),stream=donor(RELEASE_STREAM);
+   if(!RELEASE_RENTAL.some(k=>ownReleaseField(item,k))&&(negative(rental,"usRentalChecked","usRentalObservedAt")||validDate(rental)&&releaseCheckFresh(rental.usRentalChecked,now))){fill(rental,RELEASE_RENTAL);fill(rental,["usReleaseDate"]);}
+   if(!RELEASE_STREAM.some(k=>ownReleaseField(item,k))&&(negative(stream,"usStreamChecked","usStreamObservedAt")||validDate(stream)&&validStreamingProof(stream,releaseDay(stream.usReleaseDate),now)&&(!ownReleaseField(out,"usReleaseDate")||releaseDay(out.usReleaseDate)===releaseDay(stream.usReleaseDate)))){fill(stream,RELEASE_STREAM);fill(stream,["usReleaseDate"]);}
+  }else if(!ownReleaseField(item,"usPremiereTime")){
+   const old=donor(["usPremiereTime"]);
+   if(validDate(old)&&typeof old.usPremiereTime==="number"&&Number.isFinite(old.usPremiereTime)&&old.usPremiereTime>0&&old.usPremiereTime<=now){fill(old,["usReleaseDate","usPremiereTime"]);}
+  }
+  return out;
+ });
+}
+// A newer explicit receipt (including null or empty fields) replaces prior
+// proof atomically; do not let first-wins catalog dedup resurrect a stale copy.
+function replaceReleaseFacts(item,receipt){
+ if(!releaseIdentityMatches(item,receipt))return item;
+ const out={...item};
+ for(const key of RELEASE_FIELDS){delete out[key];if(ownReleaseField(receipt,key))out[key]=Array.isArray(receipt[key])?[...receipt[key]]:receipt[key];}
+ return out;
+}
+function canonicalReleaseRows(items,current,strict=false){
+ const known=new Map();
+ for(const row of current||[])if(row?.id&&!known.has(row.id)&&RELEASE_FIELDS.some(key=>ownReleaseField(row,key)))known.set(row.id,row);
+ return (items||[]).flatMap(item=>{
+  const authority=known.get(item?.id);
+  return authority?releaseIdentityMatches(item,authority)?[replaceReleaseFacts(item,authority)]:strict?[]:[item]:[item];
+ });
 }
 async function discover(options={}){
  const refreshTab=state.tab,refreshQuery=state.q;
@@ -815,10 +880,11 @@ async function discover(options={}){
  if(token!==catalogRequestVersion)return;
  const freshCatalog=results.length>0;
  const cached=store("catalog",[]);
+ if(results.length)results=retainDiscoveryReleaseProof(results,[...state.items,...cached]);
  if(results.length)save("catalog",unique([...results,...cached]).slice(0,CATALOG_CACHE_LIMIT));
  if(!results.length)results=cached;
  if(!results.length){results=fallback.map(([id,title,type,year])=>({id,title,type,year,overview:"Browse metadata and add your authorized media sources.",poster:"",backdrop:"",source:"offline",date:year+"-01-01"}));state.message=state.message||"Showing offline catalog picks; live release information is not available."}
- state.source=src;state.items=unique([...state.library.map(normalizeOwn),...LumaReleases.all(),...results,...cached]).slice(0,MAX_CATALOG_TITLES);
+ state.source=src;state.items=canonicalReleaseRows(unique([...state.library.map(normalizeOwn),...LumaReleases.all(),...results,...cached]),results).slice(0,MAX_CATALOG_TITLES);
  catalogMoreLoading=false;catalogEnd=false;catalogMoreError="";state.loading=false;repaint();
  refreshUSSpotlight();
  void recoverSavedTitles().catch(()=>{});
@@ -1234,7 +1300,7 @@ function shelf(title,items,subtitle="",page=""){
   +'<button class="railArrow" data-scroll="1" aria-label="Scroll '+safe(title)+' right">›</button></div></div>'
   +'<div class="tiles" tabindex="0" aria-label="'+safe(title)+' horizontal titles">'+entries.map(compact?homeMediaCardHTML:itemHTML).join("")+'</div></section>';
 }
-let featuredIndex=0,featuredModel=null;
+let featuredIndex=0,featuredModel=null,featuredSelectedId="";
 function homeReleaseFilter(){
  const today=airDay(),blocked=new Set();
  function keys(x){
@@ -1243,10 +1309,10 @@ function homeReleaseFilter(){
  const cinemas=typeof LumaReleases!=="undefined"?LumaReleases.inTheaters?.()||[]:[];
  for(const x of cinemas)if(x.cinemaRegion==="US")for(const key of keys(x))blocked.add(key);
  return x=>{
-  const date=String(x?.usReleaseDate||"").slice(0,10);
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>today)return false;
+  const date=releaseDay(x?.usReleaseDate);
+  if(!date||date>today)return false;
   if(x.type!=="Movie")return date<today||Number(x.usPremiereTime)>0 && x.usPremiereTime<=Date.now();
-  return (Number(x.usRentalChecked)>Date.now()-86400000 || (Number(x.usStreamProviders?.length)>0 && Number(x.usStreamChecked)>Date.now()-86400000)) && !x.cinemaVerified && !keys(x).some(key=>blocked.has(key));
+  return (releaseCheckFresh(x.usRentalChecked) || validStreamingProof(x,date)) && !x.cinemaVerified && !keys(x).some(key=>blocked.has(key));
  };
 }
 function featuredDiscovery(items){
@@ -1258,13 +1324,13 @@ function featuredDiscovery(items){
   const stamp=Date.parse(day+"T00:00:00Z");
   return Number.isFinite(stamp)&&new Date(stamp).toISOString().startsWith(day)?day:"";
  }
- for(const item of items){
+ for(const item of canonicalReleaseRows(items,[...state.items,...store("catalog",[])],true)){
   if(!item?.id||!item.title||!(item.backdrop||item.poster))continue;
   if(!eligible(item) || (item.type!=="Movie" && !item.origin_country?.includes("US")))continue;
   const day=verifiedDay(item.usReleaseDate);
   if(!day||Date.parse(day+"T00:00:00Z")<cutoff)continue;
   let chart=heroChartSignal(item);
-  const streaming=item.type==="Movie" && item.usDigitalDate===day && item.usStreamProviders?.length && Number(item.usStreamChecked)>Date.now()-86400000;
+  const streaming=item.type==="Movie" && validStreamingProof(item,day);
   if(streaming && item.streamListPosition>0 && !chart.score){
    chart={score:200-item.streamListPosition,label:item.tmdbTrending?"Trending on TMDB":"Popular new streaming release on TMDB"};
   }
@@ -1298,9 +1364,10 @@ function hero(input){
   favorites=Array.isArray(model.favorites)?model.favorites:[],suggestions=Array.isArray(model.recommendations)?model.recommendations:[],
   catalog=Array.isArray(model.items)?model.items:[];
  const {picks,reasons}=featuredDiscovery([...watching,...watchlist,...favorites,...suggestions,...catalog]);
- if(!picks.length)return '<section class="lumaReleaseEmpty"><h2>New U.S. releases</h2><p>'+ (state.loading?'Checking release dates…':'Browse the catalog while new U.S. releases are being confirmed.')+'</p><button class="secondary" data-go="Catalogs">Browse titles</button></section>';
+ if(!picks.length){featuredSelectedId="";return '<section class="lumaReleaseEmpty"><h2>New U.S. releases</h2><p>'+ (state.loading?'Checking release dates…':'Browse the catalog while new U.S. releases are being confirmed.')+'</p><button class="secondary" data-go="Catalogs">Browse titles</button></section>';}
+ const retainedIndex=featuredSelectedId?picks.findIndex(p=>p.id===featuredSelectedId):-1;if(retainedIndex>=0)featuredIndex=retainedIndex;
  featuredIndex=((featuredIndex%picks.length)+picks.length)%picks.length;
- const x=picks[featuredIndex],image=safeArtworkUrl(x.backdrop)||safeArtworkUrl(x.poster);
+ const x=picks[featuredIndex],image=safeArtworkUrl(x.backdrop)||safeArtworkUrl(x.poster);featuredSelectedId=x.id;
  const progress=progressForTitle(x),resumable=watching.some(y=>y.id===x.id)&&progress.fraction>0&&progress.fraction<.98;
 
  const tagline=String(x.overview||"Explore this title and find supported streams.").replace(/<[^>]*>/g,"").slice(0,245);
@@ -1336,7 +1403,7 @@ function hero(input){
 function selectFeature(index){
  const current=document.querySelector(".lumaHomePage .lumaPersonalHero");
  if(!current||!featuredModel||index===featuredIndex)return;
- featuredIndex=index;
+ featuredIndex=index;featuredSelectedId="";
  const template=document.createElement("template");
  template.innerHTML=hero(featuredModel);
  const next=template.content.firstElementChild;

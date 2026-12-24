@@ -281,3 +281,75 @@ test("recent US streaming debuts and charted premieres lead the hero",async()=>{
  h.run("featuredIndex="+ids.indexOf(movie.id));
  assert.match(h.run("hero(picks)"),/Streaming on Fixture service/);
 });
+
+test("generic discovery refresh retains only matching current release proof; explicit provider revocation wins saved metadata",async()=>{
+ const h=appHarness();await new Promise(setImmediate);
+ const day=new Date(Date.now()-86400000).toISOString().slice(0,10),stamp=Date.now()-30000;
+ const generic={id:"tmdb:movie:836",tmdbId:836,title:"Fixture movie",type:"Movie",year:"2026",source:"tmdb",poster:"https://example.org/movie.jpg"};
+ const verified={...generic,usReleaseDate:day,usDigitalDate:day,usStreamChecked:stamp,usStreamProviders:["Fixture provider"]};
+ h.ctx.generic=generic;h.ctx.verified=verified;
+ h.run('state.items=[verified];state.watch=[verified.id];state.favorites=[verified.id];state.progress={[verified.id]:{fraction:.5}};save("catalog",[verified]);state.tmdbKey="";freeCatalogSeed=async()=>[generic];refreshUSSpotlight=()=>{};recoverSavedTitles=async()=>{};refreshRecommendations=async()=>{};');
+ await h.run("discover({soft:true})");
+ assert.equal(h.run("state.items.find(x=>x.id===verified.id).usStreamChecked"),stamp);
+ assert.equal(h.run("store('catalog',[]).find(x=>x.id===verified.id).usStreamChecked"),stamp);
+ assert.equal(h.run("featuredDiscovery(state.items).picks[0].id"),generic.id);
+ assert.deepEqual(JSON.parse(h.run("JSON.stringify(state.watch)")),[generic.id]);
+ assert.deepEqual(JSON.parse(h.run("JSON.stringify(state.favorites)")),[generic.id]);
+ assert.equal(h.run("state.progress[verified.id].fraction"),.5);
+ h.run('freeCatalogSeed=async()=>[{...generic,usReleaseDate:verified.usReleaseDate,usStreamProviders:[],usStreamChecked:null,usDigitalDate:verified.usDigitalDate,usStreamObservedAt:Date.now()}]');
+ await h.run("discover({soft:true})");
+ assert.equal(h.run("featuredDiscovery([verified,...state.items]).picks.length"),0,"saved duplicate must not resurrect withdrawn stream proof");
+ assert.equal(h.run("store('catalog',[]).find(x=>x.id===verified.id).usStreamChecked"),null);
+ h.run('freeCatalogSeed=async()=>[generic]');
+ await h.run("discover({soft:true})");
+ assert.equal(h.run("featuredDiscovery([verified,...state.items]).picks.length"),0);
+ // Explicit contradiction remains known in the current cached record.
+ assert.deepEqual(JSON.parse(h.run("JSON.stringify(state.watch)")),[generic.id]);
+});
+
+test("release-proof merge rejects conflicted identities/dates, future and expired checks, and incomplete stream families",()=>{
+ const h=appHarness(),day=new Date(Date.now()-86400000).toISOString().slice(0,10);
+ const baseline={id:"movie:1",tmdbId:1,title:"Exact",type:"Movie",year:"2026",source:"tmdb",usReleaseDate:day,usRentalChecked:Date.now()-1000,usStreamChecked:Date.now()-1000,usStreamProviders:["Provider"],usDigitalDate:day};
+ h.ctx.baseline=baseline;h.ctx.item={id:baseline.id,tmdbId:1,title:baseline.title,type:"Movie",year:"2026",source:"tmdb"};
+ assert.equal(h.run("retainDiscoveryReleaseProof([item],[baseline])[0].usRentalChecked"),baseline.usRentalChecked);
+ for(const update of [{title:"Other"},{tmdbId:2},{usReleaseDate:"2024-01-01"},{cinemaVerified:true}]){
+  h.ctx.updated={...h.ctx.item,...update};
+  assert.equal(h.run("retainDiscoveryReleaseProof([updated],[baseline])[0].usStreamChecked"),undefined);
+ }
+ for(const update of [{usRentalChecked:Date.now()+10000,usStreamChecked:Date.now()+10000},{usRentalChecked:Date.now()-86400001,usStreamChecked:Date.now()-86400001}]){
+  h.ctx.stale={...baseline,...update};
+  assert.equal(h.run("homeReleaseFilter()(stale)"),false);
+  assert.equal(h.run("retainDiscoveryReleaseProof([item],[stale])[0].usRentalChecked"),undefined);
+ }
+ h.ctx.invalid={...baseline,usRentalChecked:0,usDigitalDate:"2026-02-30"};
+ assert.equal(h.run("homeReleaseFilter()(invalid)"),false);
+});
+
+test("successful exact provider lookup revokes a streaming offer without erasing artwork, saved titles, or other titles",async()=>{
+ const h=appHarness();await new Promise(setImmediate);
+ const day=new Date(Date.now()-86400000).toISOString().slice(0,10),old=Date.now()-1000;
+ h.ctx.movie={id:801,title:"Provider fixture",release_date:day,poster_path:"/art.jpg"};
+ h.ctx.other={id:"other",type:"Movie",title:"Other",year:"2026"};
+ h.ctx.providerDay=day;
+ h.run('state.tmdbKey="fixture";state.items=[{...normalizeTMDB({...movie,media_type:"movie"}),usReleaseDate:providerDay,usDigitalDate:providerDay,usStreamProviders:["Authorized fixture"],usStreamChecked:'+old+'},other];state.watch=["tmdb:movie:801"];save("catalog",state.items);usSpotlightRequest=null;usSpotlightChecked=0;LumaReleases.feed=()=>[];api=async url=>url.includes("tvmaze")?[]:{feed:{entry:[]}};tmdb=async path=>path==="discover/movie"?{results:[movie]}:{id:movie.id,release_dates:{results:[{iso_3166_1:"US",release_dates:[{type:4,release_date:providerDay}]}]},"watch/providers":{results:{US:{flatrate:[]}}}}');
+ await h.run("refreshUSSpotlight();usSpotlightRequest");
+ const result=JSON.parse(h.run('JSON.stringify(state.items.find(x=>x.id==="tmdb:movie:801"))'));
+ assert.equal(result.usStreamChecked,null);assert.deepEqual(result.usStreamProviders,[]);
+ assert.ok(result.usStreamObservedAt>old);assert.ok(result.poster);
+ assert.ok(h.run('state.items.some(x=>x.id==="other")'));
+ assert.deepEqual(JSON.parse(h.run("JSON.stringify(state.watch)")),["tmdb:movie:801"]);
+ assert.equal(h.run("featuredDiscovery(state.items).picks.length"),0);
+});
+
+test("featured title identity stays selected when discovery changes rank and expires when its proof is revoked",()=>{
+ const h=appHarness(),day=new Date(Date.now()-86400000).toISOString().slice(0,10);
+ const first={id:"first",title:"First",type:"Movie",year:"2026",usReleaseDate:day,usRentalChecked:Date.now(),poster:"https://example.org/first.jpg"};
+ const second={...first,id:"second",title:"Second",poster:"https://example.org/second.jpg"};
+ h.ctx.first=first;h.ctx.second=second;
+ h.run("featuredSelectedId='';featuredIndex=0;hero([first,second])");
+ assert.equal(h.run("featuredSelectedId"),first.id);
+ h.run("hero([second,first])");
+ assert.equal(h.run("featuredSelectedId"),first.id);
+ h.run("hero([second,{...first,usRentalChecked:null}])");
+ assert.equal(h.run("featuredSelectedId"),second.id);
+});
