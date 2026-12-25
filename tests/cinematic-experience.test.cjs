@@ -353,3 +353,29 @@ test("featured title identity stays selected when discovery changes rank and exp
  h.run("hero([second,{...first,usRentalChecked:null}])");
  assert.equal(h.run("featuredSelectedId"),second.id);
 });
+
+test('Apple storefront reissue date retains provenance without masquerading as the original title year',()=>{
+ const {run}=appHarness();
+ const result=run(`(()=>{const item=normalizeChart({"im:name":{label:"The Year Without a Santa Claus (1974)"},"im:releaseDate":{label:"2020-11-01T00:00:00Z"},id:{attributes:{"im:id":"test-only"}}},0);
+ const before=JSON.stringify(item),evidence=catalogYearEvidence(item);
+ const home=homeMediaCardHTML(item),library=itemHTML(item);
+ const same=catalogYearEvidence({...item,date:"1974-01-01",year:"1974"});
+ const notApple=catalogYearEvidence({...item,source:"tmdb"});
+ const invalid=catalogYearEvidence({...item,date:"2020-02-30"});
+ const series=catalogYearEvidence({...item,type:"Series"});
+ return JSON.stringify({before,after:JSON.stringify(item),evidence,home,library,same,notApple,invalid,series});
+ })()`);
+ const x=JSON.parse(result);
+ assert.equal(x.before,x.after);
+ assert.equal(x.evidence.label,"1974 (title year)");
+ assert.match(x.evidence.note,/Storefront date: 2020-11-01/);
+ for(const card of [x.home,x.library]){
+  assert.match(card,/1974 \(title year\)/);
+  assert.match(card,/Storefront date: 2020-11-01/);
+  assert.doesNotMatch(card,/>2020<\/span>/);
+ }
+ assert.equal(x.same.label,"1974");
+ assert.equal(x.notApple.label,"2020");
+ assert.equal(x.invalid.label,"2020");
+ assert.equal(x.series.label,"2020");
+});

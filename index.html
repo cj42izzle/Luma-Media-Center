@@ -6443,9 +6443,20 @@ function bindLatestAired(x){const button=$("#markLastAired");if(!button)return;b
  }else{state.season=ep.season;showDetails(true)}
 }}
 
+// Apple storefront dates may describe digital listings, not the film's original year.
+function catalogYearEvidence(x){
+ const year=String(x?.year||"").trim();
+ if(x?.type!=="Movie" || !["applechart","itunes"].includes(x.source))return {label:year,note:""};
+ const titleYear=String(x.title||"").match(/\s+\(((?:18[89]|19|20)\d{2})\)\s*$/)?.[1];
+ const storefrontDay=releaseDay(x.date),storefrontYear=storefrontDay?.slice(0,4)||"";
+ if(!titleYear || !storefrontYear || titleYear===storefrontYear || year!==storefrontYear)return {label:year,note:""};
+ return {label:titleYear+" (title year)",note:"Storefront date: "+storefrontDay+"; original release date not established by this listing."};
+}
 function titleMetadata(x){
  const tags=(x.genreNames||[]).slice(0,2).filter(Boolean);
+ const yearNote=catalogYearEvidence(x).note;
  return languageBadges(x)
+  +(yearNote?'<small class="cardGenres">'+safe(yearNote)+'</small>':'')
   +(tags.length?'<small class="cardGenres">'+safe(tags.join(" · "))+'</small>':'')
   +(x.availabilityLabel?'<small class="cardAvailability">'+safe(x.availabilityLabel)+(x.availabilityRegion?' · '+safe(x.availabilityRegion):'')+' · '+(x.offerType==="free"?"Free / ads":"Subscription")+'</small>':"")
   +(x.cinemaVerified&&x.theatricalDate?'<small class="cinemaReleaseDate">'+(x.cinemaKind==="upcoming"?"Premieres":"In cinemas since")+' · '+safe(new Date(x.theatricalDate+"T12:00:00Z").toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}))+(x.cinemaRegion?' · '+safe(x.cinemaRegion):'')+'</small>':"");
@@ -6465,7 +6476,7 @@ function itemHTML(x){
   +(state.favorites.includes(x.id)?'<span class="favoritePin" aria-label="Favorite">♥</span>':'')
   +(badge?'<span class="releaseFlag">'+safe(badge)+'</span>':'')+'</div>'
   +'<div class="iteminfo"><b>'+safe(x.title)+'</b>'
-  +'<div class="cardFacts"><span class="cardYear">'+safe(x.year||"Year TBD")+'</span><span class="cardMediaType">'+safe(x.type)+'</span>'
+  +'<div class="cardFacts"><span class="cardYear">'+safe(catalogYearEvidence(x).label||"Year TBD")+'</span><span class="cardMediaType">'+safe(x.type)+'</span>'
   +audienceBadge(x)+certificateSlot(x)+'</div>'
   +lastAiredSlot(x)
   +titleMetadata(x)
@@ -6478,7 +6489,7 @@ function homeMediaCardHTML(x){
  if(x?.unresolved)return itemHTML(x);
  const poster=safeArtworkUrl(x.poster)||safeArtworkUrl(x.backdrop);
  const p=progressForTitle(x),pct=Math.max(0,Math.min(100,Math.round(Number(p.fraction||0)*100)));
- const rating=Number(x.rating),year=String(x.year||"").trim();
+ const rating=Number(x.rating),year=catalogYearEvidence(x).label;
  const isSaved=state.watch.includes(x.id),isFavorite=state.favorites.includes(x.id),isWatched=state.watched.includes(x.id);
  return '<button type="button" class="media lumaMediaCard lumaHomeMediaCard" data-open="'+safe(x.id)+'" aria-label="Details for '+safe(x.title)+'">'
   +'<div class="art '+(poster?"has-art":"no-art")+'" style="--c1:'+colorPick[String(x.title||"").length%colorPick.length]+'">'
@@ -6587,7 +6598,7 @@ function hero(input){
  const tagline=String(x.overview||"Explore this title and find supported streams.").replace(/<[^>]*>/g,"").slice(0,245);
  const genres=(Array.isArray(x.genreNames)?x.genreNames:[]).filter(Boolean).slice(0,2).join(" · ");
  const recent=reasons.get(x.id);
- const dateLabel=recent?recent.reason+" · "+new Date(recent.day+"T12:00:00Z").toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}):x.year;
+ const dateLabel=recent?recent.reason+" · "+new Date(recent.day+"T12:00:00Z").toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}):catalogYearEvidence(x).label;
  const provider=recent?.reason==="U.S. digital release"?"Streaming on "+x.usStreamProviders.slice(0,2).join(" and "):"";
  const metadata=[recent?.chart?.label,dateLabel,provider,x.type,genres].filter(Boolean).join(" · ");
  const action=resumable?'<button class="primary lumaHeroPrimary" data-home-resume="'+safe(x.id)+'">▶ Resume '+(progress.label?safe(progress.label):"watching")+'</button>'
@@ -7590,7 +7601,7 @@ function showDetails(preserveScroll=false){
  const focusId=focused?.id||"",focusEpisode=focused?.getAttribute?.("data-episode-watch")||"";
  const isShow=x.type==="Series"||x.type==="Anime",meta=state.details||{};
  if(isShow)ensureTitleWatchedCutoff(x);
- let html=art(x)+'<div class="detailBody lumaTitleDetail"><div class="eyebrow">'+safe(x.type)+' · '+safe(x.year||"")
+ let html=art(x)+'<div class="detailBody lumaTitleDetail"><div class="eyebrow">'+safe(x.type)+' · '+safe(catalogYearEvidence(x).label)+(catalogYearEvidence(x).note?' · '+safe(catalogYearEvidence(x).note):'')
    +(Number(x.rating)>0?' · ★ '+safe(Number(x.rating).toFixed(1))+'/10':'')+'</div><h2>'+safe(x.title)+'</h2><div class="detailContentRating">'+certificateSlot(x)+titleMetadata(x)+'</div>'
    +'<div id="latestAiredDetail">'+latestAiredDetail(x)+'</div>'
    +'<div class="detailFacts">'+[x.network,x.tvStatus].filter(Boolean)
